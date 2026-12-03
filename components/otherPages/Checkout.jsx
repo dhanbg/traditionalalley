@@ -80,6 +80,28 @@ export default function Checkout() {
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponError, setCouponError] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
+  const [welcomeCouponDismissed, setWelcomeCouponDismissed] = useState(false);
+
+  const recordAppliedCouponUsage = async (couponId) => {
+    if (!user?.id || !couponId) return;
+    try {
+      const response = await fetch(`/api/coupons/apply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ couponId, userId: user.id }),
+      });
+
+      if (response.ok) {
+        console.log('✅ Coupon applied successfully');
+      } else {
+        console.error('❌ Failed to apply coupon');
+      }
+    } catch (error) {
+      console.error('❌ Error applying coupon:', error);
+    }
+  };
 
   // Add state for DHL shipping
   const [shippingCost, setShippingCost] = useState(0); // Will be set by actual DHL/NCM rates
@@ -715,23 +737,7 @@ export default function Checkout() {
 
       // Apply coupon if one was used
       if (appliedCoupon && appliedCoupon.id) {
-        try {
-          const response = await fetch(`/api/coupons/apply`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ couponId: appliedCoupon.id, userId: user?.id }),
-          });
-
-          if (response.ok) {
-            console.log('✅ Coupon applied successfully');
-          } else {
-            console.error('❌ Failed to apply coupon');
-          }
-        } catch (error) {
-          console.error('❌ Error applying coupon:', error);
-        }
+        await recordAppliedCouponUsage(appliedCoupon.id);
       }
 
       // Show success message
@@ -982,6 +988,7 @@ export default function Checkout() {
           subtotal: finalTotal,
           productDiscounts: totalDiscounts,
           couponCode: appliedCoupon?.code || null,
+          couponId: appliedCoupon?.id || null,
           couponDiscount: couponDiscount,
           totalDiscounts: totalDiscounts + couponDiscount,
           finalSubtotal: finalTotal,
@@ -1075,6 +1082,11 @@ export default function Checkout() {
         }
       } catch (orderRecordError) {
         // Don't fail the entire process if order record creation fails
+      }
+
+      // Mark coupon as used for signed-in COD orders so one-time offers cannot be reused
+      if (user?.id && appliedCoupon?.id) {
+        await recordAppliedCouponUsage(appliedCoupon.id);
       }
 
       // COD orders don't require automatic stock updates, cart clearing, or email sending
@@ -1288,59 +1300,67 @@ export default function Checkout() {
   // Calculate final total with coupon discount
   const finalTotal = Math.max(0, actualTotal - couponDiscount);
 
-  // Auto-apply WELCOMETOTA coupon if user hasn't used it
+  // Auto-apply WELCOMETOTA coupon if signed-in user hasn't used it
   useEffect(() => {
-    const checkAndApplyWelcomeCoupon = async () => {
-      if (!user?.id || appliedCoupon) {
-        return; // Don't check if user not logged in or coupon already applied
-      }
+    if (
+      !user?.id ||
+      !cartLoadedOnce ||
+      isCartLoading ||
+      selectedProducts.length === 0 ||
+      actualTotal <= 0 ||
+      appliedCoupon ||
+      welcomeCouponDismissed
+    ) {
+      return;
+    }
 
+    let isCancelled = false;
+
+    const checkAndApplyWelcomeCoupon = async () => {
       try {
         const welcomeCouponData = await getWelcomeCouponForAutoSelection(user.id);
+        if (isCancelled || !welcomeCouponData) {
+          return;
+        }
 
-        if (welcomeCouponData) {
-          console.log('🎫 Auto-applying WELCOMETOTA coupon for user:', user.id);
+        console.log('🎫 Auto-applying WELCOMETOTA coupon for user:', user.id);
 
-          // Auto-apply the coupon (don't set input field to keep it clean)
-          // setCouponCode(welcomeCouponData.code); // Commented out to keep input clean
+        try {
+          const response = await fetch(`/api/coupons/validate`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              code: welcomeCouponData.code,
+              orderAmount: actualTotal,
+              userId: user.id
+            }),
+          });
 
-          // Validate the coupon to get the discount amount
-          try {
-            const response = await fetch(`/api/coupons/validate`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                code: welcomeCouponData.code,
-                orderAmount: actualTotal,
-                userId: user.id
-              }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok && data.valid) {
-              setAppliedCoupon({
-                ...data.coupon,
-                autoSelected: true // Mark as auto-selected
-              });
-              setCouponDiscount(data.coupon.discountAmount);
-              setCouponError('');
-              console.log('✅ WELCOMETOTA coupon auto-applied successfully');
-            } else {
-              // Handle specific error cases gracefully
-              const errorMessage = data.error?.message || data.error || 'Unknown error';
-              if (errorMessage.includes('already used')) {
-                console.log('ℹ️ User has already used WELCOMETOTA coupon - skipping auto-application');
-              } else {
-                console.log('ℹ️ WELCOMETOTA coupon not applicable:', errorMessage);
-              }
-            }
-          } catch (fetchError) {
-            // Silently handle fetch errors for auto-application
-            console.log('ℹ️ Could not auto-apply WELCOMETOTA coupon - user may have already used it');
+          const data = await response.json();
+          if (isCancelled) {
+            return;
           }
+
+          if (response.ok && data.valid) {
+            setAppliedCoupon({
+              ...data.coupon,
+              autoSelected: true
+            });
+            setCouponDiscount(data.coupon.discountAmount);
+            setCouponError('');
+            console.log('✅ WELCOMETOTA coupon auto-applied successfully');
+          } else {
+            const errorMessage = data.error?.message || data.error || 'Unknown error';
+            if (errorMessage.includes('already used')) {
+              console.log('ℹ️ User has already used WELCOMETOTA coupon - skipping auto-application');
+            } else {
+              console.log('ℹ️ WELCOMETOTA coupon not applicable:', errorMessage);
+            }
+          }
+        } catch (fetchError) {
+          console.log('ℹ️ Could not auto-apply WELCOMETOTA coupon - user may have already used it');
         }
       } catch (error) {
         console.error('Error auto-applying WELCOMETOTA coupon:', error);
@@ -1348,7 +1368,11 @@ export default function Checkout() {
     };
 
     checkAndApplyWelcomeCoupon();
-  }, [user?.id, actualTotal]); // Re-run when user or total changes
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [user?.id, cartLoadedOnce, isCartLoading, selectedProducts.length, actualTotal, appliedCoupon, welcomeCouponDismissed]);
 
   // Helper function to calculate NPR amount for NPS payments (amounts are already in NPR)
   const calculateNPRAmount = async (amount) => {
@@ -1428,6 +1452,7 @@ export default function Checkout() {
         setAppliedCoupon(data.coupon);
         setCouponDiscount(data.coupon.discountAmount);
         setCouponError('');
+        setWelcomeCouponDismissed(false);
       } else {
         setCouponError(data.error?.message || data.error || 'Invalid coupon code');
         setAppliedCoupon(null);
@@ -1445,6 +1470,9 @@ export default function Checkout() {
 
   // Function to remove applied coupon
   const removeCoupon = () => {
+    if (appliedCoupon?.autoSelected || appliedCoupon?.code?.toLowerCase() === 'welcometota') {
+      setWelcomeCouponDismissed(true);
+    }
     setAppliedCoupon(null);
     setCouponDiscount(0);
     setCouponCode('');

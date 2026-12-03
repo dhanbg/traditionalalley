@@ -9,65 +9,43 @@ import { PRODUCT_POPULATE, PRODUCT_LISTING_POPULATE, VARIANT_POPULATE, TOP_PICKS
  */
 export async function checkWelcomeCouponUsage(userId) {
   try {
-    // Fetch all coupons with populated data
-    const couponsResponse = await fetchDataFromApi('/api/coupons?populate=*');
-
-    if (!couponsResponse.data || couponsResponse.data.length === 0) {
-      return { hasUsed: false, couponData: null };
+    if (typeof window === 'undefined') {
+      return { hasUsed: false, couponData: null, isActive: false, isValid: false };
     }
 
-    // Find the WELCOMETOTA coupon (case-insensitive)
-    const welcomeCoupon = couponsResponse.data.find(coupon =>
-      coupon.code && coupon.code.toLowerCase() === 'welcometota'
-    );
+    const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+    const response = await fetch(`/api/coupons/welcome-status${query}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+      },
+    });
 
-    if (!welcomeCoupon) {
-      return { hasUsed: false, couponData: null };
+    if (!response.ok) {
+      return {
+        hasUsed: false,
+        couponData: null,
+        isActive: false,
+        isValid: false,
+        ...(response.status !== 401 ? { error: `HTTP error! status: ${response.status}` } : {}),
+      };
     }
 
-    // Debug: Log the usedByUserData to see what's there
-    console.log('🔍 DEBUG: welcomeCoupon.usedByUserData:', welcomeCoupon.usedByUserData);
-    console.log('🔍 DEBUG: Current userId:', userId);
-
-    // Check if the user has used this coupon
-    const hasUsedCoupon = welcomeCoupon.usedByUserData &&
-      welcomeCoupon.usedByUserData.some(userData => {
-        console.log('🔍 DEBUG: Checking userData with ALL fields:', JSON.stringify(userData, null, 2));
-        console.log('🔍 DEBUG: Object.keys(userData):', Object.keys(userData));
-        console.log('🔍 DEBUG: userData.userId === userId?', userData.userId === userId);
-        console.log('🔍 DEBUG: userData.userEmail === userId?', userData.userEmail === userId);
-
-        // Check all possible fields that might contain the user identifier
-        console.log('🔍 DEBUG: Checking possible user identifier fields:');
-        console.log('  - userData.id:', userData.id);
-        console.log('  - userData.documentId:', userData.documentId);
-        console.log('  - userData.email:', userData.email);
-        console.log('  - userData.authId:', userData.authId);
-        console.log('  - userData.googleId:', userData.googleId);
-        console.log('  - userData.providerId:', userData.providerId);
-
-        // Fix: Check authUserId (contains Google auth ID) and email instead of non-existent userId/userEmail
-        const matchesAuthId = userData.authUserId === userId;
-        const matchesEmail = userData.email === userId;
-
-        console.log('🔍 DEBUG: Fixed field checks:');
-        console.log('  - userData.authUserId === userId?', matchesAuthId);
-        console.log('  - userData.email === userId?', matchesEmail);
-
-        return matchesAuthId || matchesEmail;
-      });
-
-    console.log('🔍 DEBUG: Final hasUsedCoupon result:', hasUsedCoupon);
+    const data = await response.json();
+    const couponData = data?.couponData || null;
+    const isActive = Boolean(data?.isActive ?? couponData?.isActive);
+    const isValid = typeof data?.isValid === 'boolean' ? data.isValid : isValidCoupon(couponData);
 
     return {
-      hasUsed: hasUsedCoupon,
-      couponData: welcomeCoupon,
-      isActive: welcomeCoupon.isActive,
-      isValid: isValidCoupon(welcomeCoupon)
+      hasUsed: Boolean(data?.hasUsed),
+      couponData,
+      isActive,
+      isValid,
     };
   } catch (error) {
     console.error('Error checking WELCOMETOTA coupon usage:', error);
-    return { hasUsed: false, couponData: null, error: error.message };
+    return { hasUsed: false, couponData: null, isActive: false, isValid: false, error: error.message };
   }
 }
 
@@ -82,10 +60,25 @@ function isValidCoupon(coupon) {
   }
 
   const now = new Date();
-  const validFrom = new Date(coupon.validFrom);
-  const validUntil = new Date(coupon.validUntil);
+  if (coupon.validFrom) {
+    const validFrom = new Date(coupon.validFrom);
+    if (!Number.isNaN(validFrom.getTime()) && now < validFrom) {
+      return false;
+    }
+  }
 
-  return now >= validFrom && now <= validUntil;
+  if (coupon.validUntil) {
+    const validUntil = new Date(coupon.validUntil);
+    if (!Number.isNaN(validUntil.getTime()) && now > validUntil) {
+      return false;
+    }
+  }
+
+  if (typeof coupon.usageLimit === 'number' && coupon.usageLimit > 0 && (coupon.usedCount || 0) >= coupon.usageLimit) {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -95,20 +88,10 @@ function isValidCoupon(coupon) {
  */
 export async function getWelcomeCouponForAutoSelection(userId) {
   try {
-    console.log('🔍 DEBUG: Checking welcome coupon for auto-selection, userId:', userId);
     const couponCheck = await checkWelcomeCouponUsage(userId);
-
-    console.log('🔍 DEBUG: Coupon check result:', {
-      hasUsed: couponCheck.hasUsed,
-      isValid: couponCheck.isValid,
-      isActive: couponCheck.isActive,
-      hasCouponData: !!couponCheck.couponData,
-      couponCode: couponCheck.couponData?.code
-    });
 
     // Return coupon data only if user hasn't used it and it's valid
     if (!couponCheck.hasUsed && couponCheck.isValid && couponCheck.couponData) {
-      console.log('✅ DEBUG: Returning coupon data for auto-selection');
       return {
         code: couponCheck.couponData.code,
         description: couponCheck.couponData.description,
@@ -120,7 +103,6 @@ export async function getWelcomeCouponForAutoSelection(userId) {
       };
     }
 
-    console.log('❌ DEBUG: Not returning coupon data - conditions not met');
     return null;
   } catch (error) {
     console.error('Error getting welcome coupon for auto-selection:', error);
