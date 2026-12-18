@@ -14,13 +14,18 @@ const jost = Jost({
 
 const Hero3DCanvas = dynamic(() => import("./Hero3DCanvas"), { ssr: false });
 
+const MODELS_BASE_URL = (
+  process.env.NEXT_PUBLIC_MODELS_BASE_URL ||
+  "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/models"
+).replace(/\/+$/, "");
+
 const CORSETS = [
   {
     id: "forest",
     name: "Forest Zari Brocade",
     price: 6900,
     swatch: "#1f4a32",
-    model: "/models/forest-green-gold-brocade-corset.glb",
+    model: `${MODELS_BASE_URL}/forest-green-gold-brocade-corset.glb`,
     photo: "/images/hero-3d/look-forest.webp",
     documentId: "grpgvmw2so1n2tyalsxmhvni",
     variantId: "yea4xnbooutqhgtqtx0lllar",
@@ -38,7 +43,7 @@ const CORSETS = [
     name: "Garnet Zari Brocade",
     price: 6900,
     swatch: "#b01e2e",
-    model: "/models/red-gold-brocade-corset.glb",
+    model: `${MODELS_BASE_URL}/red-gold-brocade-corset.glb`,
     photo: "/images/hero-3d/look-noir.webp",
     documentId: "grpgvmw2so1n2tyalsxmhvni",
     variantId: null,
@@ -56,7 +61,7 @@ const CORSETS = [
     name: "Crimson Dhaka Corset",
     price: 4950,
     swatch: "#c2303c",
-    model: "/models/red-geometric-woven-corset.glb",
+    model: `${MODELS_BASE_URL}/red-geometric-woven-corset.glb`,
     photo: "/images/hero-3d/look-ivory.webp",
     documentId: "ywk2rt17hwcciaw0sn456l2l",
     variantId: "pkgukc4ypvexfcbgvlyztbjj",
@@ -74,7 +79,7 @@ const CORSETS = [
     name: "Blush Dhaka Corset",
     price: 4950,
     swatch: "#e79ab0",
-    model: "/models/pink-floral-corset.glb",
+    model: `${MODELS_BASE_URL}/pink-floral-corset.glb`,
     photo: "/images/hero-3d/look-rose.webp",
     documentId: "ywk2rt17hwcciaw0sn456l2l",
     variantId: "qpm6xb95bnvbo3djgdddrj7e",

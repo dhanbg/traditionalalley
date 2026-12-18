@@ -183,7 +183,16 @@ const nextConfig = {
         ],
       },
       {
-        source: '/:path*.:ext(svg|png|jpg|jpeg|webp|avif|mp3|ico)',
+        source: '/models/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        source: '/:path*.:ext(svg|png|jpg|jpeg|webp|avif|mp3|ico|glb)',
         headers: [
           {
             key: 'Cache-Control',

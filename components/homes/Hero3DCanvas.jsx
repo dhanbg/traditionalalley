@@ -7,11 +7,16 @@ import { setLoadProgress } from "@/lib/loadProgress";
 
 const TARGET_CORSET_HEIGHT = 0.42;
 
+const MODELS_BASE_URL = (
+  process.env.NEXT_PUBLIC_MODELS_BASE_URL ||
+  "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/models"
+).replace(/\/+$/, "");
+
 const MODEL_PATHS = [
-  "/models/forest-green-gold-brocade-corset.glb",
-  "/models/red-gold-brocade-corset.glb",
-  "/models/red-geometric-woven-corset.glb",
-  "/models/pink-floral-corset.glb",
+  `${MODELS_BASE_URL}/forest-green-gold-brocade-corset.glb`,
+  `${MODELS_BASE_URL}/red-gold-brocade-corset.glb`,
+  `${MODELS_BASE_URL}/red-geometric-woven-corset.glb`,
+  `${MODELS_BASE_URL}/pink-floral-corset.glb`,
 ];
 
 let loadingHooked = false;
