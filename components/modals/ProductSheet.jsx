@@ -302,6 +302,10 @@ export default function ProductSheet() {
   useEffect(() => {
     if (!open || !product) {
       trackedViewIdRef.current = null;
+      setFullProduct(null);
+      setVariantOptions([]);
+      setSelectedOptionIdx(0);
+      setActiveImgIdx(0);
       return;
     }
 
@@ -443,7 +447,7 @@ export default function ProductSheet() {
     if (variantOptions.length > 0 && variantOptions[selectedOptionIdx]) {
       return variantOptions[selectedOptionIdx];
     }
-    return fullProduct || product || null;
+    return product || fullProduct || null;
   }, [variantOptions, selectedOptionIdx, fullProduct, product]);
 
   // Meta Pixel ViewContent + GA4 view_item (preserves Details1.jsx tracking inside single-page sheet)

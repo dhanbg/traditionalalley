@@ -27,7 +27,7 @@ export async function GET() {
         'Authorization': `Bearer ${STRAPI_TOKEN}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(20000),
       next: { revalidate: 300 }
     });
 

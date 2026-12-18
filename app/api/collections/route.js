@@ -37,7 +37,7 @@ export async function GET(request) {
         'Authorization': `Bearer ${token}`,
       },
       next: { revalidate: 120 },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(20000),
     });
 
     if (!response.ok) {

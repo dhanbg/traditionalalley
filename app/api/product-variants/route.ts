@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
       },
       next: { revalidate: 120 },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(20000),
     });
 
     if (!response.ok) {

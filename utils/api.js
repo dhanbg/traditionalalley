@@ -233,7 +233,7 @@ const isTransientSocketError = (error) => {
  * Execute fetch with controlled timeout (5s for public catalog, 10s for transactional)
  * and transparent 1x retry on transient socket errors.
  */
-const executeWithRetry = async (fetchUrl, fetchOptions, timeoutMs = 5000) => {
+const executeWithRetry = async (fetchUrl, fetchOptions, timeoutMs = 20000) => {
   const isServer = typeof window === 'undefined';
   const maxAttempts = isServer ? 2 : 1; // Strict maximum 1 retry on server for socket resets
 
@@ -349,9 +349,8 @@ export const fetchDataFromApi = async (endpoint) => {
       fetchOptions.next = { revalidate: 60 };
     }
 
-    // Public catalog gets 5s timeout to minimize Vercel Fluid Active CPU on serverless functions.
-    // Private/authenticated/transactional endpoints get 10s.
-    const timeoutMs = isCacheable ? 5000 : 10000;
+    // Allow headroom for cross-region Strapi <-> Neon queries until VPS matches DB region.
+    const timeoutMs = 20000;
 
     let res;
     try {

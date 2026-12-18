@@ -27,6 +27,7 @@ const CORSETS = [
     swatch: "#1f4a32",
     model: `${MODELS_BASE_URL}/forest-green-gold-brocade-corset.glb`,
     photo: "/images/hero-3d/look-forest.webp",
+    imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_image_1c843c4b_c7670dfe7d.png",
     documentId: "grpgvmw2so1n2tyalsxmhvni",
     variantId: "yea4xnbooutqhgtqtx0lllar",
     url: "/product-detail/grpgvmw2so1n2tyalsxmhvni?variant=yea4xnbooutqhgtqtx0lllar",
@@ -35,6 +36,7 @@ const CORSETS = [
       variantId: "adiu6noml8h5uxi4tz00lutc",
       title: "Lali Skirt",
       price: 7200,
+      imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_processed_green_skirt_2x3_1200x1800_9c0196ffff.webp",
       url: "/product-detail/hx6fordcbc459sbkw145b4ej?variant=adiu6noml8h5uxi4tz00lutc",
     },
   },
@@ -45,6 +47,7 @@ const CORSETS = [
     swatch: "#b01e2e",
     model: `${MODELS_BASE_URL}/red-gold-brocade-corset.glb`,
     photo: "/images/hero-3d/look-noir.webp",
+    imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_zari_brocade_corset_f537557818.webp",
     documentId: "grpgvmw2so1n2tyalsxmhvni",
     variantId: null,
     url: "/product-detail/grpgvmw2so1n2tyalsxmhvni",
@@ -53,6 +56,7 @@ const CORSETS = [
       variantId: "n0ixy4dj1ctg6f3df3akfi0x",
       title: "Lali Skirt",
       price: 7200,
+      imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_processed_black_skirt_2x3_1200x1800_3619249b16.webp",
       url: "/product-detail/hx6fordcbc459sbkw145b4ej?variant=n0ixy4dj1ctg6f3df3akfi0x",
     },
   },
@@ -63,6 +67,7 @@ const CORSETS = [
     swatch: "#c2303c",
     model: `${MODELS_BASE_URL}/red-geometric-woven-corset.glb`,
     photo: "/images/hero-3d/look-ivory.webp",
+    imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_image_633800d4_cac543c8e5.png",
     documentId: "ywk2rt17hwcciaw0sn456l2l",
     variantId: "pkgukc4ypvexfcbgvlyztbjj",
     url: "/product-detail/ywk2rt17hwcciaw0sn456l2l?variant=pkgukc4ypvexfcbgvlyztbjj",
@@ -71,6 +76,7 @@ const CORSETS = [
       variantId: null,
       title: "Lali Skirt",
       price: 7200,
+      imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_processed_white_skirt_2x3_1200x1800_2236757619.webp",
       url: "/product-detail/hx6fordcbc459sbkw145b4ej",
     },
   },
@@ -81,6 +87,7 @@ const CORSETS = [
     swatch: "#e79ab0",
     model: `${MODELS_BASE_URL}/pink-floral-corset.glb`,
     photo: "/images/hero-3d/look-rose.webp",
+    imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_image_76546ab4_591523df0e.png",
     documentId: "ywk2rt17hwcciaw0sn456l2l",
     variantId: "qpm6xb95bnvbo3djgdddrj7e",
     url: "/product-detail/ywk2rt17hwcciaw0sn456l2l?variant=qpm6xb95bnvbo3djgdddrj7e",
@@ -89,6 +96,7 @@ const CORSETS = [
       variantId: "flbe4aqug8cybnycwxwh5zf2",
       title: "Lali Skirt",
       price: 7200,
+      imgSrc: "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/large_processed_pink_skirt_2x3_1200x1800_0b2de420ac.webp",
       url: "/product-detail/hx6fordcbc459sbkw145b4ej?variant=flbe4aqug8cybnycwxwh5zf2",
     },
   },
@@ -244,6 +252,7 @@ export default function Hero3D() {
                     variantId: c.variantId || undefined,
                     title: c.name,
                     price: c.price,
+                    imgSrc: c.imgSrc,
                   });
                 });
               }}
@@ -262,6 +271,7 @@ export default function Hero3D() {
                     variantId: c.skirt.variantId || undefined,
                     title: c.skirt.title,
                     price: c.skirt.price,
+                    imgSrc: c.skirt.imgSrc,
                   });
                 });
               }}
