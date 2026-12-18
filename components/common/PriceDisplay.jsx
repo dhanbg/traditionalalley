@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useContextElement } from '@/context/Context';
 import { getDualPriceDisplay } from '@/utils/currency';
+import styles from './PriceDisplay.module.css';
 
 export default function PriceDisplay({
   price,
@@ -54,151 +55,37 @@ export default function PriceDisplay({
   })();
 
   const sizeClasses = {
-    small: 'price-display-small',
-    normal: 'price-display-normal',
-    large: 'price-display-large'
+    small: `price-display-small ${styles.small}`,
+    normal: `price-display-normal ${styles.normal}`,
+    large: `price-display-large ${styles.large}`,
   };
 
   return (
-    <div className={`price-display ${sizeClasses[size]} ${className}`}>
-      <div className="price-main">
+    <div className={`price-display ${styles.display} ${inline ? `inline ${styles.inline}` : ''} ${sizeClasses[size]} ${className}`}>
+      <div className={`price-main ${styles.main}`}>
         {children ? children : (
           <>
             {/* Old Price (if exists) */}
             {oldPriceInfo && (
-              <span className="old-price">
+              <span className={`old-price ${styles.old}`}>
                 {oldPriceInfo.primary.formatted}
               </span>
             )}
 
             {/* Current Price */}
-            <span className="current-price">
+            <span className={`current-price ${styles.current}`}>
               {priceInfo.primary.formatted}
             </span>
 
             {/* Discount Badge */}
             {discountPercentage && (
-              <span className="discount-badge">
+              <span className={`discount-badge ${styles.badge}`}>
                 -{discountPercentage}%
               </span>
             )}
           </>
         )}
       </div>
-
-
-
-      <style jsx>{`
-        .price-display {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-
-        .price-display.inline {
-          display: inline-flex;
-          flex-direction: row;
-          align-items: baseline;
-          vertical-align: middle;
-        }
-
-        .price-main {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .current-price {
-          font-weight: 600;
-          color: #333;
-        }
-
-        .old-price {
-          text-decoration: line-through;
-          color: #999;
-          font-weight: 400;
-        }
-
-        .discount-badge {
-          background: #ff4444;
-          color: white;
-          padding: 2px 6px;
-          border-radius: 4px;
-          font-size: 11px;
-          font-weight: 500;
-          text-transform: uppercase;
-        }
-
-
-
-        /* Size variations */
-        .price-display-small .current-price {
-          font-size: 14px !important;
-          line-height: 1.4 !important;
-        }
-
-        .price-display-small .old-price {
-          font-size: 12px !important;
-          line-height: 1.4 !important;
-        }
-
-
-
-        .price-display-small .discount-badge {
-          font-size: 9px !important;
-          padding: 1px 4px;
-          line-height: 1.2 !important;
-        }
-
-        .price-display-normal .current-price {
-          font-size: 16px !important;
-          line-height: 1.4 !important;
-        }
-
-        .price-display-normal .old-price {
-          font-size: 14px !important;
-          line-height: 1.4 !important;
-        }
-
-        .price-display-large .current-price {
-          font-size: 24px !important;
-          line-height: 1.4 !important;
-        }
-
-        .price-display-large .old-price {
-          font-size: 20px !important;
-          line-height: 1.4 !important;
-        }
-
-
-
-        .price-display-large .discount-badge {
-          font-size: 12px !important;
-          padding: 4px 8px;
-          line-height: 1.2 !important;
-        }
-
-        /* Responsive adjustments */
-        @media (max-width: 768px) {
-          .price-display-large .current-price {
-            font-size: 20px;
-          }
-
-          .price-display-large .old-price {
-            font-size: 16px;
-          }
-
-          .price-main {
-            gap: 6px;
-          }
-          
-          /* Hide discount badge on mobile - it's already shown in top corner */
-          .discount-badge {
-            display: none;
-          }
-        }
-      `}</style>
     </div>
   );
 } 

@@ -4,12 +4,12 @@ import { useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Footer1 from "@/components/footers/Footer1";
 import Header1 from "@/components/headers/Header1";
-import Hero from "@/components/homes/Hero";
+import Hero3D from "@/components/homes/Hero3D";
+import IntroCurtain from "@/components/common/IntroCurtain";
 import MarqueeSection from "@/components/common/MarqueeSection";
 
 const BannerCountdown = dynamic(() => import("@/components/homes/BannerCountdown"));
-const TopPicks = dynamic(() => import("@/components/common/TopPicks"));
-const Features = dynamic(() => import("@/components/common/Features"));
+const NewArrivalsHero5174 = dynamic(() => import("@/components/homes/NewArrivalsHero5174"), { ssr: false });
 
 function PaymentMessageHandler() {
     const searchParams = useSearchParams();
@@ -126,19 +126,19 @@ export default function Home({
                 <PaymentMessageHandler />
             </Suspense>
 
-            {/* Header and Marquee */}
-            <Header1 />
+            {/* Intro Curtain while GLBs preload */}
+            <IntroCurtain />
+
+            {/* Header */}
+            <Header1 transparentOverHero />
+
+            {/* Hero Section & Marquee */}
+            <Hero3D />
             <MarqueeSection />
 
-            {/* Hero Section */}
-            <Hero initialSlidesRaw={initialHeroSlidesRaw} isMobileInitial={isMobileInitial} />
-
-            {/* Banner Countdown & Top Picks */}
+            {/* Banner Countdown & New Arrivals (5174 Hero powered by DB) */}
             <BannerCountdown initialOfferData={initialOfferData} />
-            <TopPicks initialProducts={initialTopPicks} initialMeta={initialTopPicksMeta} />
-
-            {/* Brand Values & Trust Features */}
-            <Features parentClass="flat-spacing pt-0" />
+            <NewArrivalsHero5174 initialProducts={initialTopPicks} initialMeta={initialTopPicksMeta} />
 
             {/* Footer */}
             <Footer1 hasPaddingBottom />

@@ -156,6 +156,8 @@ export async function fetchTopPicksItems() {
                   if (transformedProduct.isActive !== false) {
                     return {
                       ...transformedProduct,
+                      heroImgSrc: getBestImageUrl(rawProduct.imgSrc, 'large') || transformedProduct.imgSrc,
+                      description: rawProduct.description || null,
                       itemType: 'product',
                       parentProductId: rawProduct.documentId,
                       isMainProduct: true
@@ -196,6 +198,8 @@ export async function fetchTopPicksItems() {
                       if (transformedVariant.isActive !== false) {
                         return {
                           ...transformedVariant,
+                          heroImgSrc: getBestImageUrl(rawVariant.imgSrc, 'large') || transformedVariant.imgSrc,
+                          description: rawVariant.description || parentProduct.description || null,
                           itemType: 'variant',
                           parentProductId: parentProduct.documentId,
                           isMainProduct: false

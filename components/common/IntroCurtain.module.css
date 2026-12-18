@@ -1,0 +1,42 @@
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  background: #1b1612;
+  padding: 24px;
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 92vw;
+}
+
+.logo {
+  display: block;
+  width: clamp(210px, 60vw, 320px);
+  height: auto;
+  filter: brightness(0) invert(1);
+  user-select: none;
+}
+
+.track {
+  margin-top: 32px;
+  display: block;
+  width: 176px;
+  height: 1px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  background: #d8b661;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}

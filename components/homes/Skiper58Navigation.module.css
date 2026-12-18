@@ -1,0 +1,13 @@
+.navRoot :global(.nav-category-item:hover .nav-dropdown-wrapper) {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translateX(-50%) translateY(0) !important;
+}
+
+.navRoot :global(.nav-category-item:hover .nav-chevron) {
+  transform: rotate(180deg) !important;
+  color: #e43131 !important;
+  opacity: 1 !important;
+}
+

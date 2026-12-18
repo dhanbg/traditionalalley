@@ -96,6 +96,18 @@ const nextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'pub-981d3734e71641a38f5b88f620aefb35.r2.dev',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '*.r2.dev',
+        port: '',
+        pathname: '/**',
+      },
       // Dynamic hostname based on NEXT_PUBLIC_API_URL
       ...(process.env.NEXT_PUBLIC_API_URL ? [{
         protocol: process.env.NEXT_PUBLIC_API_URL.startsWith('https') ? 'https' : 'http',

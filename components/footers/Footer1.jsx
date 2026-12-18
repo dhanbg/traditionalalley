@@ -13,10 +13,15 @@ export default function Footer1({
   hasPaddingBottom = false,
 }) {
   const formRef = useRef();
+  const [mounted, setMounted] = useState(false);
   const [success, setSuccess] = useState(true);
   const [showMessage, setShowMessage] = useState(false);
   const pathname = usePathname();
   const isHomepage = pathname === "/";
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleShowMessage = () => {
     setShowMessage(true);
@@ -83,9 +88,6 @@ export default function Footer1({
         <div className={`footer-wrap ${!border ? "border-0" : ""}`}>
           <div className="footer-body">
             <div className="container">
-              {/* Footer FAQ Section placed above footer links */}
-              <FooterFaq />
-              <div className="footer-faqs-spacer" aria-hidden="true" />
               <div className="row">
                 <div className="col-lg-4">
                   <div className="footer-infor">
@@ -187,11 +189,12 @@ export default function Footer1({
                       </div>
                     ))}
                   </div>
+                  <FooterFaq dark={dark} />
                 </div>
                 <div className="col-lg-4">
                   <div className="footer-col-block">
                     <div className="footer-heading text-button footer-heading-mobile">
-                      Newletter
+                      Newsletter
                     </div>
                     <div className="tf-collapse-content">
                       <div className="footer-newsletter">
@@ -212,35 +215,43 @@ export default function Footer1({
                             <p style={{ color: "red" }}>Something went wrong</p>
                           )}
                         </div>
-                        <form
-                          onSubmit={sendMail}
-                          ref={formRef}
-                          className={`form-newsletter subscribe-form ${
-                            dark ? "style-black" : ""
-                          }`}
-                        >
-                          <div className="subscribe-content">
-                            <fieldset className="email">
-                              <input
-                                type="email"
-                                name="email-form"
-                                className="subscribe-email"
-                                placeholder="Enter your e-mail"
-                                tabIndex={0}
-                                aria-required="true"
-                              />
-                            </fieldset>
-                            <div className="button-submit">
-                              <button
-                                className="subscribe-button"
-                                type="submit"
-                              >
-                                <i className="icon icon-arrowUpRight" />
-                              </button>
+                        {mounted ? (
+                          <form
+                            onSubmit={sendMail}
+                            ref={formRef}
+                            className={`form-newsletter subscribe-form ${
+                              dark ? "style-black" : ""
+                            }`}
+                          >
+                            <div className="subscribe-content">
+                              <fieldset className="email">
+                                <input
+                                  type="email"
+                                  name="email-form"
+                                  className="subscribe-email"
+                                  placeholder="Enter your e-mail"
+                                  tabIndex={0}
+                                  aria-required="true"
+                                />
+                              </fieldset>
+                              <div className="button-submit">
+                                <button
+                                  className="subscribe-button"
+                                  type="submit"
+                                >
+                                  <i className="icon icon-arrowUpRight" />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                          <div className="subscribe-msg" />
-                        </form>
+                            <div className="subscribe-msg" />
+                          </form>
+                        ) : (
+                          <div
+                            className={`form-newsletter subscribe-form ${dark ? "style-black" : ""}`}
+                            style={{ minHeight: "48px" }}
+                            aria-hidden="true"
+                          />
+                        )}
                         <div className="tf-cart-checkbox">
                           <div className="tf-checkbox-wrapp">
                             <input
@@ -287,10 +298,10 @@ export default function Footer1({
                     </div>
                     <div className="tf-payment">
                       <p className="text-caption-1">Payment:</p>
-                      <ul>
+                      <ul className="ta-payment-list">
                         <li>
                           <Image
-                            alt="Accepted digital payment methods: eSewa, Khalti, online bank transfer"
+                            alt="Visa"
                             src="/images/payment/img-1.png"
                             width={100}
                             height={64}
@@ -298,11 +309,20 @@ export default function Footer1({
                         </li>
                         <li>
                           <Image
-                            alt="Accepted card payment methods: Visa, Mastercard, Cash on Delivery"
+                            alt="Mastercard"
                             src="/images/payment/img-2.png"
                             width={100}
                             height={64}
                           />
+                        </li>
+                        <li>
+                          <span className="ta-payment-chip ta-payment-chip--khalti">Khalti</span>
+                        </li>
+                        <li>
+                          <span className="ta-payment-chip ta-payment-chip--esewa">eSewa</span>
+                        </li>
+                        <li>
+                          <span className="ta-payment-chip ta-payment-chip--bank">Nepal Banks</span>
                         </li>
                       </ul>
                     </div>

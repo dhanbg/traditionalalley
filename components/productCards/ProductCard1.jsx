@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,12 +16,30 @@ const DEFAULT_IMAGE = '/logo.png';
 export default function ProductCard1({ product, gridClass = "", index = 0 }) {
   const router = useRouter();
 
-  // Ensure product has valid image properties
-  const safeProduct = {
-    ...product,
-    imgSrc: getBestImageUrl(product.imgSrc, 'small') || DEFAULT_IMAGE,
-    imgHover: getBestImageUrl(product.imgHover, 'small') || getBestImageUrl(product.imgSrc, 'small') || DEFAULT_IMAGE
-  };
+  // Memoize safeProduct so clicking flip button does not reset state on re-render
+  const safeProduct = useMemo(() => {
+    const resolvedImgSrc = getBestImageUrl(product?.imgSrc, "small") || DEFAULT_IMAGE;
+    const resolvedImgHover =
+      getBestImageUrl(product?.imgHover, "small") || resolvedImgSrc || DEFAULT_IMAGE;
+    const rawColors = Array.isArray(product?.colors)
+      ? product.colors.map((color) =>
+          typeof color === "string"
+            ? {
+                name: color,
+                bgColor: `bg-${color.toLowerCase().replace(/\s+/g, "-")}`,
+                imgSrc: resolvedImgSrc,
+              }
+            : color
+        )
+      : [];
+
+    return {
+      ...product,
+      imgSrc: resolvedImgSrc,
+      imgHover: resolvedImgHover,
+      colors: rawColors,
+    };
+  }, [product]);
 
   // Parse size_stocks data for size selection
   const parseSizeStocks = (sizeStocks) => {
@@ -84,18 +102,11 @@ export default function ProductCard1({ product, gridClass = "", index = 0 }) {
     return percentage.toFixed(2);
   })();
 
-  // Check if colors are just string values and convert them
-  if (safeProduct.colors && Array.isArray(safeProduct.colors) &&
-    safeProduct.colors.length > 0 && typeof safeProduct.colors[0] === 'string') {
-    // Convert string colors to objects with the necessary properties
-    safeProduct.colors = safeProduct.colors.map(color => ({
-      name: color,
-      bgColor: `bg-${color.toLowerCase().replace(/\s+/g, '-')}`,
-      imgSrc: safeProduct.imgSrc // Use the main product image
-    }));
-  }
+  // Colors normalized inside useMemo above
+  void 0;
 
   const [currentImage, setCurrentImage] = useState(safeProduct.imgSrc);
+  // 0 = auto (front by default, flips on desktop hover), 1 = forced back, 2 = forced front
   const [mobileActiveIndex, setMobileActiveIndex] = useState(0);
   const touchStartX = useRef(0);
   const touchStartY = useRef(0);
@@ -105,8 +116,7 @@ export default function ProductCard1({ product, gridClass = "", index = 0 }) {
     safeProduct.imgHover &&
     safeProduct.imgHover !== "" &&
     safeProduct.imgHover !== DEFAULT_IMAGE &&
-    safeProduct.imgHover !== safeProduct.imgSrc &&
-    safeProduct.imgHover !== currentImage
+    safeProduct.imgHover !== safeProduct.imgSrc
   );
   const [inView, setInView] = useState(false);
   const [showSizeSelection, setShowSizeSelection] = useState(false);
@@ -125,10 +135,9 @@ export default function ProductCard1({ product, gridClass = "", index = 0 }) {
   } = useContextElement();
 
   useEffect(() => {
-    // Ensure we never set an empty string as the currentImage
     setCurrentImage(safeProduct.imgSrc || DEFAULT_IMAGE);
     setMobileActiveIndex(0);
-  }, [safeProduct]);
+  }, [safeProduct.imgSrc, product?.id, product?.documentId]);
 
   const handleTouchStart = (e) => {
     if (!hasHoverImage) return;
@@ -318,393 +327,257 @@ export default function ProductCard1({ product, gridClass = "", index = 0 }) {
     addToCompareItem(id);
   };
 
-  const detailHref = `/product-detail/${getMainProductId(safeProduct) || safeProduct.id}${(getMainProductId(safeProduct) !== (safeProduct.documentId || safeProduct.id)) ? `?variant=${safeProduct.documentId || safeProduct.id}` : ''}`;
+  const openProductSheetModal = () => {
+    if (isSwiping.current) {
+      isSwiping.current = false;
+      return;
+    }
+    import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+      useAppSheetStore.getState().openProductSheet(safeProduct, 0);
+    });
+  };
+
+  const COLOR_MAP = {
+    red: "#9e1b24",
+    crimson: "#b22234",
+    garnet: "#8b1e24",
+    maroon: "#6d1822",
+    green: "#1e4d3b",
+    forest: "#1c3d2d",
+    emerald: "#1b5e3f",
+    pink: "#e295aa",
+    blush: "#e5a3b3",
+    gold: "#c9a34e",
+    black: "#181818",
+    white: "#f7f4ee",
+    ivory: "#f4efe4",
+    blue: "#244c7a",
+    navy: "#192d4a",
+    yellow: "#d9a938",
+    purple: "#633875",
+    beige: "#d8c7ad",
+  };
+
+  const resolveSwatchColor = (colorName = "") => {
+    const key = String(colorName).toLowerCase().trim();
+    if (COLOR_MAP[key]) return COLOR_MAP[key];
+    for (const [k, hex] of Object.entries(COLOR_MAP)) {
+      if (key.includes(k)) return hex;
+    }
+    return "#3a332c";
+  };
 
   return (
     <div
-      className={`card-product ${gridClass} ${inView ? "animate-in" : ""} ${!isInStock ? "out-of-stock" : ""} ${mobileActiveIndex === 1 ? "mobile-show-hover" : ""}`}
-      style={{ animationDelay: `${index * 0.12 + 0.1}s` }}
       ref={cardRef}
-      onMouseEnter={() => {
-        if (router && detailHref) {
-          router.prefetch(detailHref);
-        }
-        if (hasAvailableSizes && !isMobile) {
-          setShowSizeSelection(true);
-        }
-      }}
-      onMouseLeave={() => {
-        setShowSizeSelection(false);
-        setSelectedSize(''); // Reset selection when mouse leaves
-      }}
+      className={`ta-card5174 ${gridClass} ${!isInStock ? "opacity-75" : ""}`}
+      style={{ animationDelay: `${index * 0.06}s` }}
     >
-      <div className="card-product-wrapper">
-        <Link
-          href={detailHref}
-          className="product-img"
-          onClick={handleLinkClick}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          style={{
-            WebkitTapHighlightColor: 'transparent',
-            touchAction: 'manipulation'
-          }}
-        >
-          <Image
-            className="lazyload img-product"
-            src={currentImage && currentImage !== "" ? currentImage : DEFAULT_IMAGE}
-            alt={safeProduct.title ? `${safeProduct.title} - Traditional Alley` : "Authentic Nepali Traditional Clothing"}
-            width={600}
-            height={800}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            priority={index === 0}
-          />
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`View details for ${safeProduct.title || "Product"}`}
+        className={`ta-card5174-media-wrap ${
+          mobileActiveIndex === 1 ? "is-flipped" : mobileActiveIndex === 2 ? "force-front" : ""
+        }`}
+        onClick={openProductSheetModal}
+        onMouseLeave={() => {
+          if (mobileActiveIndex === 2) setMobileActiveIndex(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openProductSheetModal();
+          }
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{
+          WebkitTapHighlightColor: "transparent",
+          touchAction: "manipulation",
+        }}
+      >
+        <div className={`ta-card5174-flipper ${hasHoverImage ? "has-back" : ""}`}>
+          <div className="ta-card5174-face">
+            <Image
+              src={currentImage && currentImage !== "" ? currentImage : DEFAULT_IMAGE}
+              alt={
+                safeProduct.title
+                  ? `${safeProduct.title} - Traditional Alley`
+                  : "Authentic Nepali Traditional Clothing"
+              }
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              priority={index < 2}
+              style={{ objectFit: "cover" }}
+            />
+          </div>
 
           {hasHoverImage && (
-            <Image
-              className="lazyload img-hover"
-              src={safeProduct.imgHover}
-              alt={safeProduct.title ? `${safeProduct.title} - Traditional Alley` : "Authentic Nepali Traditional Clothing"}
-              width={600}
-              height={800}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              loading="lazy"
-            />
+            <div className="ta-card5174-face ta-card5174-face--back">
+              <Image
+                src={safeProduct.imgHover}
+                alt={
+                  safeProduct.title
+                    ? `${safeProduct.title} alternate view - Traditional Alley`
+                    : "Authentic Nepali Traditional Clothing"
+                }
+                fill
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                loading="lazy"
+                style={{ objectFit: "cover" }}
+              />
+            </div>
           )}
-        </Link>
+        </div>
 
+        {/* Status / Discount Badge (Top Left) */}
+        {(!isInStock || safeProduct.hotSale || safeProduct.isOnSale || safeProduct.oldPrice) && (
+          <span
+            className="ta-card5174-badge"
+            style={!isInStock ? { background: "rgba(20, 17, 15, 0.86)" } : { background: "#8b1e24" }}
+          >
+            {!isInStock
+              ? "Sold Out"
+              : safeProduct.hotSale
+              ? `-${discountPercentage}%`
+              : safeProduct.price && safeProduct.oldPrice
+              ? `-${discountPercentage}%`
+              : `-${safeProduct.salePercentage}`}
+          </span>
+        )}
+
+        {/* Mobile 3D Flip Trigger (Bottom Left) */}
         {hasHoverImage && (
-          <div
-            className="mobile-img-pagination"
+          <button
+            type="button"
+            aria-label="Flip product photo"
+            className="ta-card5174-flip-btn"
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              setMobileActiveIndex((prev) => (prev === 0 ? 1 : 0));
+              const wrap = e.currentTarget.closest(".ta-card5174-media-wrap");
+              const hoverFlipActive =
+                mobileActiveIndex === 0 &&
+                typeof window !== "undefined" &&
+                window.matchMedia?.("(hover: hover)")?.matches &&
+                wrap?.matches(":hover");
+              const showingBack = mobileActiveIndex === 1 || hoverFlipActive;
+              setMobileActiveIndex(showingBack ? 2 : 1);
             }}
-            aria-label="Toggle product image"
           >
-            <button
-              type="button"
-              className={`dot ${mobileActiveIndex === 0 ? 'active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMobileActiveIndex(0);
-              }}
-              aria-label="View main photo"
-            />
-            <button
-              type="button"
-              className={`dot ${mobileActiveIndex === 1 ? 'active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMobileActiveIndex(1);
-              }}
-              aria-label="View alternate photo"
-            />
-          </div>
-        )}
-        {/* Streamlined Modern Badges (Top-Left) */}
-        <div className="badge-card-container">
-          {!isInStock ? (
-            <span className="badge-pill-modern badge-sold-out">
-              Sold Out
-            </span>
-          ) : safeProduct.hotSale ? (
-            <span className="badge-pill-modern badge-hot-sale">
-              Hot Sale -{discountPercentage}%
-            </span>
-          ) : (safeProduct.isOnSale || safeProduct.oldPrice) ? (
-            <span className="badge-pill-modern badge-sale">
-              -{safeProduct.price && safeProduct.oldPrice ? discountPercentage : safeProduct.salePercentage}%
-            </span>
-          ) : null}
-        </div>
-
-        {safeProduct.countdown && isInStock && (
-          <div className="variant-wrap countdown-wrap">
-            <div className="variant-box">
-              <div
-                className="js-countdown"
-                data-timer={safeProduct.countdown}
-                data-labels="D :,H :,M :,S"
-              >
-                <CountdownTimer />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {isMobile && (
-          <div className="price-overlay-modern" aria-hidden="true">
-            <PriceDisplay
-              price={safeProduct.price}
-              oldPrice={safeProduct.oldPrice}
-              size="small"
-              className="price-overlay"
-              showConversion={false}
-            />
-          </div>
-        )}
-        {/* Size Selection on Hover - Top Right */}
-        {hasAvailableSizes && showSizeSelection && isInStock && !isMobile && (
-          <div className="size-selection-hover-clean" style={{
-            position: 'absolute',
-            top: '8px',
-            right: '8px',
-            zIndex: 10
-          }}>
-            <div className="size-buttons-clean" style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              alignItems: 'center'
-            }}>
-              {availableSizes.map((size) => (
-                <button
-                  key={size.id}
-                  className={`size-btn-clean ${size.disabled ? 'disabled' : ''
-                    } ${selectedSize === size.value ? 'selected' : ''
-                    }`}
-                  onClick={() => !size.disabled && setSelectedSize(size.value)}
-                  disabled={size.disabled}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    minWidth: '32px',
-                    minHeight: '32px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    border: selectedSize === size.value ? '1px solid #1f2937' : '1px solid #d1d5db',
-                    background: selectedSize === size.value ? '#1f2937' : '#ffffff',
-                    color: selectedSize === size.value ? '#ffffff' : '#374151',
-                    fontSize: '12px',
-                    fontWeight: '500',
-                    cursor: size.disabled ? 'not-allowed' : 'pointer',
-                    opacity: size.disabled ? 0.6 : 1,
-                    transition: 'all 0.2s ease',
-                    padding: '0',
-                    margin: '0',
-                    boxSizing: 'border-box'
-                  }}
-                >
-                  {size.value}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {isInStock && !isMobile && (
-          <div className="list-btn-main">
-            <a
-              className={`btn-main-product ${(hasAvailableSizes && !selectedSize)
-                ? 'disabled'
-                : ''
-                }`}
-              onClick={() => {
-                // Get variant info for cart checking
-                const currentProductId = safeProduct.documentId || safeProduct.id;
-                const mainProductId = getMainProductId(safeProduct);
-                const isVariant = mainProductId !== currentProductId;
-
-                // Check if already added to cart with proper variant logic
-                // Create the same unique cart ID that would be used when adding to cart
-                let uniqueCartIdToCheck;
-
-                if (isVariant) {
-                  // For variants: use main product ID + variant ID pattern
-                  const baseVariantId = `${mainProductId}-variant-${currentProductId}`;
-                  uniqueCartIdToCheck = hasAvailableSizes && selectedSize ? `${baseVariantId}-size-${selectedSize}` : baseVariantId;
-                } else {
-                  // For main products: use documentId for consistency
-                  uniqueCartIdToCheck = hasAvailableSizes && selectedSize ? `${currentProductId}-size-${selectedSize}` : currentProductId;
-                }
-
-                // Check if this exact cart ID is already in cart
-                if (isAddedToCartProducts(uniqueCartIdToCheck)) {
-                  handleCartClick();
-                  return;
-                }
-
-                // For products with sizes, require size selection
-                if (hasAvailableSizes && !selectedSize) {
-                  return;
-                }
-
-                // Add to cart
-                handleCartClick();
-              }}
-              style={{
-                cursor: (hasAvailableSizes && !selectedSize) && !isAddedToCartProducts(safeProduct.id)
-                  ? 'not-allowed'
-                  : 'pointer'
-              }}
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              {(() => {
-                // Get variant info for cart checking
-                const currentProductId = safeProduct.documentId || safeProduct.id;
-                const mainProductId = getMainProductId(safeProduct);
-                const isVariant = mainProductId !== currentProductId;
-
-                // Check if already added to cart using the same logic as onClick
-                // Create the same unique cart ID that would be used when adding to cart
-                let uniqueCartIdToCheck;
-
-                if (isVariant) {
-                  // For variants: use main product ID + variant ID pattern
-                  const baseVariantId = `${mainProductId}-variant-${currentProductId}`;
-                  uniqueCartIdToCheck = hasAvailableSizes && selectedSize ? `${baseVariantId}-size-${selectedSize}` : baseVariantId;
-                } else {
-                  // For main products: use documentId for consistency
-                  uniqueCartIdToCheck = hasAvailableSizes && selectedSize ? `${currentProductId}-size-${selectedSize}` : currentProductId;
-                }
-
-                // Check if this exact cart ID is already in cart
-                if (isAddedToCartProducts(uniqueCartIdToCheck)) {
-                  return "Already Added";
-                }
-
-                // Return appropriate text based on size selection
-                if (hasAvailableSizes && selectedSize) {
-                  return `Add ${selectedSize} to cart`;
-                }
-
-                // Check if need to select size
-                if (hasAvailableSizes && !selectedSize) {
-                  return "Choose Size First";
-                }
-
-                // Default case
-                return "Add to cart";
-              })()}
-            </a>
-          </div>
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
         )}
-      </div>
-      <div className="card-product-info">
-        <Link
-          href={detailHref}
-          prefetch={true}
-          className="title link"
-          style={{
-            WebkitTapHighlightColor: 'transparent',
-            touchAction: 'manipulation'
+
+        {/* 5174 Quick View '+' Trigger (Bottom Right, NO Wishlist Heart) */}
+        <button
+          type="button"
+          aria-label={`Quick view ${safeProduct.title || "product"}`}
+          className="ta-card5174-plus"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openProductSheetModal();
           }}
         >
-          {safeProduct.title || 'Product'}
-        </Link>
-        {!isMobile && (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+      </div>
+
+      {/* Product Meta below card (Title, Price, Color Swatches) */}
+      <div className="ta-card5174-meta">
+        <div className="ta-card5174-title-row">
+          <div
+            role="button"
+            tabIndex={0}
+            className="ta-card5174-title"
+            onClick={openProductSheetModal}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openProductSheetModal();
+              }
+            }}
+          >
+            {safeProduct.title || "Product"}
+          </div>
+
           <PriceDisplay
             price={safeProduct.price}
             oldPrice={safeProduct.oldPrice}
-            className="product-card-price"
-            size="normal"
+            className="ta-card5174-price"
+            size="small"
+            inline
             showConversion={false}
           />
+        </div>
+
+        {safeProduct.colors && safeProduct.colors.length > 0 && (
+          <div className="ta-card5174-swatches">
+            {safeProduct.colors.slice(0, 5).map((color, cIdx) => {
+              const isSelected = currentImage === color.imgSrc || (cIdx === 0 && currentImage === safeProduct.imgSrc);
+              return (
+                <button
+                  key={`${color.name || cIdx}-${cIdx}`}
+                  type="button"
+                  title={color.name || "Color option"}
+                  aria-label={color.name || `Color option ${cIdx + 1}`}
+                  className={`ta-card5174-swatch ${isSelected ? "is-active" : ""}`}
+                  style={{
+                    backgroundColor: resolveSwatchColor(color.name),
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (color.imgSrc) {
+                      setCurrentImage(color.imgSrc);
+                      setMobileActiveIndex(0);
+                    }
+                  }}
+                />
+              );
+            })}
+          </div>
         )}
-        {/* Color swatches removed as requested */}
       </div>
-
-
-      {/* Mobile-only styling */}
-      <style jsx global>{`
-        /* Active hover image state for mobile devices */
-        .card-product.mobile-show-hover .product-img .img-product,
-        .card-product.mobile-show-hover:hover .product-img .img-product {
-          opacity: 0 !important;
-        }
-
-        .card-product.mobile-show-hover .product-img .img-hover,
-        .card-product.mobile-show-hover:hover .product-img .img-hover {
-          opacity: 1 !important;
-          display: block !important;
-          z-index: 2 !important;
-          transform: none !important;
-        }
-
-        /* Mobile product image pagination indicator */
-        .card-product .mobile-img-pagination {
-          position: absolute;
-          bottom: 8px;
-          right: 8px;
-          z-index: 10;
-          display: none;
-          align-items: center;
-          gap: 4px;
-          background: rgba(0, 0, 0, 0.45);
-          backdrop-filter: blur(6px);
-          -webkit-backdrop-filter: blur(6px);
-          padding: 3px 6px;
-          border-radius: 12px;
-          pointer-events: auto;
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-        }
-
-        @media (max-width: 768px) {
-          .card-product .mobile-img-pagination {
-            display: flex;
-          }
-
-          /* Title size in product list cards */
-          .card-product .card-product-info .title.link {
-            font-size: 13px !important;
-            line-height: 1.3;
-          }
-
-          /* Price size in product list cards (PriceDisplay component) */
-          .card-product .product-card-price .price-main .current-price,
-          .card-product .product-card-price .current-price {
-            font-size: 13px !important;
-          }
-          .card-product .product-card-price .old-price {
-            font-size: 12px !important;
-          }
-
-        }
-
-        @media (hover: none) and (pointer: coarse) {
-          .card-product .mobile-img-pagination {
-            display: flex;
-          }
-        }
-
-        .card-product .mobile-img-pagination .dot {
-          position: relative;
-          width: 6px;
-          height: 6px;
-          padding: 0;
-          margin: 0;
-          border: none;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.45);
-          transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-          cursor: pointer;
-          display: block;
-        }
-
-        .card-product .mobile-img-pagination .dot::after {
-          content: '';
-          position: absolute;
-          top: -8px;
-          bottom: -8px;
-          left: -6px;
-          right: -6px;
-        }
-
-        .card-product .mobile-img-pagination .dot.active {
-          width: 14px;
-          border-radius: 4px;
-          background: #ffffff;
-        }
-
-        .card-product .mobile-img-pagination .dot:focus {
-          outline: none;
-        }
-      `}</style>
     </div>
   );
 }
+
+
+
+
+
+
+
+

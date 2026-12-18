@@ -174,16 +174,36 @@ export default function ProductsCards6({ product }) {
       }}
     >
       <div className="card-product-wrapper">
-        <Link
-          href={detailHref}
+        <div
+          role="button"
+          tabIndex={0}
           className="product-img"
-          onClick={handleLinkClick}
+          onClick={(e) => {
+            if (isSwiping.current) {
+              e.preventDefault();
+              e.stopPropagation();
+              isSwiping.current = false;
+              return;
+            }
+            import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+              useAppSheetStore.getState().openProductSheet(safeProduct, 0);
+            });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+                useAppSheetStore.getState().openProductSheet(safeProduct, 0);
+              });
+            }
+          }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           style={{
             WebkitTapHighlightColor: 'transparent',
-            touchAction: 'manipulation'
+            touchAction: 'manipulation',
+            cursor: 'pointer'
           }}
         >
           <Image
@@ -205,7 +225,7 @@ export default function ProductsCards6({ product }) {
               loading="lazy"
             />
           )}
-        </Link>
+        </div>
         {hasHoverImage && (
           <div
             className="mobile-img-pagination"
@@ -266,9 +286,20 @@ export default function ProductsCards6({ product }) {
         )}
       </div>
       <div className="card-product-info">
-        <Link href={detailHref} prefetch={true} className="title link">
+        <a
+          role="button"
+          tabIndex={0}
+          className="title link"
+          style={{ cursor: 'pointer' }}
+          onClick={(e) => {
+            e.preventDefault();
+            import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+              useAppSheetStore.getState().openProductSheet(safeProduct, 0);
+            });
+          }}
+        >
           {safeProduct.title}
-        </Link>
+        </a>
         <span className="price current-price">
           <PriceDisplay
             price={safeProduct.price}

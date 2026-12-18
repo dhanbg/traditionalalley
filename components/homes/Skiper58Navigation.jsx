@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { fetchCollectionsCached } from "@/utils/api";
 import { defaultNavigationCollections } from "@/data/defaultCollections";
+import navStyles from "./Skiper58Navigation.module.css";
 
 const navigationItems = [
     { name: "Home", href: "/", categoryKey: null },
@@ -221,6 +222,7 @@ export default function Skiper58Navigation() {
 
     return (
         <div
+            className={navStyles.navRoot}
             style={{
                 width: "100%",
                 display: "flex",
@@ -229,19 +231,6 @@ export default function Skiper58Navigation() {
                 position: "relative",
             }}
         >
-            <style jsx global>{`
-                .nav-category-item:hover .nav-dropdown-wrapper {
-                    opacity: 1 !important;
-                    visibility: visible !important;
-                    pointer-events: auto !important;
-                    transform: translateX(-50%) translateY(0) !important;
-                }
-                .nav-category-item:hover .nav-chevron {
-                    transform: rotate(180deg) !important;
-                    color: #E43131 !important;
-                    opacity: 1 !important;
-                }
-            `}</style>
             <ul
                 style={{
                     display: "flex",

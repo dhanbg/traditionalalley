@@ -1,297 +1,299 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import ProductCard1 from "../productCards/ProductCard1";
-import { fetchDataFromApi } from "@/utils/api";
-import { SEARCH_PRODUCTS_API, API_URL } from "@/utils/urls";
-import { useRouter } from "nextjs-toploader/app";
-import Link from "next/link";
-import { searchProductsWithVariants, fetchSingleProductWithVariants, calculateDiscountedPricing } from "@/utils/productVariantUtils";
 
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Search, X } from "lucide-react";
+import { useAppSheetStore } from "@/store/useAppSheetStore";
+import { useContextElement } from "@/context/Context";
+import { searchProductsWithVariants, fetchTopPicksItems } from "@/utils/productVariantUtils";
+import { getBestImageUrl } from "@/utils/imageUtils";
+import { getDualPriceDisplay } from "@/utils/currency";
 
-// Helper function to transform product data (copied from RelatedProducts.jsx)
-const DEFAULT_IMAGE = '/logo.png';
-const transformProduct = (rawProduct) => {
-  if (!rawProduct) return null;
-  // Do NOT convert imgSrc/imgHover to string URL here; pass the object
-  const id = rawProduct.documentId || rawProduct.id || rawProduct.attributes?.id || 0;
-  const rawPrice = rawProduct.price || rawProduct.attributes?.price || 0;
-  const rawDiscount = rawProduct.discountPercentage ?? rawProduct.attributes?.discountPercentage;
-  const rawOldPrice = rawProduct.oldPrice || rawProduct.attributes?.oldPrice || null;
-  const pricing = calculateDiscountedPricing(rawPrice, rawDiscount, rawOldPrice);
-
-  const productObj = {
-    ...rawProduct,
-    id,
-    documentId: id,
-    imgSrc: rawProduct.imgSrc,
-    imgHover: rawProduct.imgHover,
-    title: rawProduct.title || rawProduct.attributes?.title || "Untitled Product",
-    price: pricing.price,
-    oldPrice: pricing.oldPrice,
-    isOnSale: pricing.isOnSale || !!rawProduct.isOnSale || !!rawProduct.attributes?.isOnSale,
-    discountPercentage: pricing.discountPercentage,
-    salePercentage: pricing.salePercentage || rawProduct.salePercentage || rawProduct.attributes?.salePercentage || "25%",
-    size_stocks: rawProduct.size_stocks || rawProduct.attributes?.size_stocks
-  };
-  // Use isActive from the API - treat null or undefined as inactive
-  productObj.isActive = rawProduct.isActive === true;
-  return productObj;
-};
+const SUGGESTIONS = ["Corset", "Kurtha", "Dhaka", "Velvet", "Sequin", "Saree", "Lehenga", "Blazer"];
+const DEFAULT_IMG = "/images/placeholder.svg";
 
 export default function SearchModal() {
-  const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const searchOpen = useAppSheetStore((s) => s.searchOpen);
+  const closeSearch = useAppSheetStore((s) => s.closeSearch);
+  const openProductSheet = useAppSheetStore((s) => s.openProductSheet);
+  const { userCurrency, exchangeRate } = useContextElement();
 
-  // Fetch recently viewed products from localStorage (IDs) and then fetch product data
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [defaultItems, setDefaultItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  // Load initial curated items when overlay opens the first time
   useEffect(() => {
-    async function fetchRecentlyViewedProducts() {
-      const ids = JSON.parse(localStorage.getItem("recentlyViewed") || "[]");
-      if (!ids.length) {
-        setRecentlyViewed([]);
-        return;
-      }
-      try {
-        // Fetch product data with variants for each ID
-        const productPromises = ids.slice(0, 8).map(id => fetchSingleProductWithVariants(id));
-        const responses = await Promise.all(productPromises);
-        
-        // Flatten the results and filter out inactive items
-        const products = responses
-          .flat()
-          .filter(Boolean)
-          .filter(product => product.isActive !== false);
-          
-        setRecentlyViewed(products);
-      } catch (error) {
-        console.error('Error fetching recently viewed products:', error);
-        setRecentlyViewed([]);
-      }
-    }
-    if (typeof window !== 'undefined') {
-      fetchRecentlyViewedProducts();
-    }
-  }, []);
-
-  // Handle search submission
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      // Track Meta Pixel Search event
-      if (typeof window !== 'undefined' && window.fbq) {
-        window.fbq('track', 'Search', {
-          search_string: searchQuery.trim(),
-          content_type: 'product',
-        });
-      }
-      router.push(`/search-result?query=${encodeURIComponent(searchQuery.trim())}`);
-      // Close the modal
-      const modal = document.getElementById('search');
-      if (modal) {
-        const bootstrapModal = window.bootstrap && window.bootstrap.Modal.getInstance(modal);
-        if (bootstrapModal) {
-          bootstrapModal.hide();
-        } else {
-          modal.classList.remove('show');
-          document.body.classList.remove('modal-open');
-          const backdrop = document.querySelector('.modal-backdrop');
-          if (backdrop) backdrop.remove();
-        }
-      }
-    }
-  };
-
-  // Debounce timer for search
-  const [searchTimeout, setSearchTimeout] = useState(null);
-
-  // Handle input change with debounced real-time search
-  const handleInputChange = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    
-    // Clear existing timeout
-    if (searchTimeout) {
-      clearTimeout(searchTimeout);
-    }
-    
-    if (query.trim() === "") {
-      setSearching(false);
-      setSearchResults([]);
+    if (!searchOpen) {
+      setQuery("");
+      setResults([]);
       return;
     }
-    
-    // Set new timeout for debounced search
-    const newTimeout = setTimeout(async () => {
-      setSearching(true);
-      
-      try {
-        // Use the new search utility that includes both products and variants
-        const searchResults = await searchProductsWithVariants(query);
-        setSearchResults(searchResults);
-      } catch (error) {
-        console.error("Error searching products with variants:", error);
-        setSearchResults([]);
-      }
-    }, 300); // 300ms delay
-    
-    setSearchTimeout(newTimeout);
-  };
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (searchTimeout) {
-        clearTimeout(searchTimeout);
-      }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") closeSearch();
     };
-  }, [searchTimeout]);
+    window.addEventListener("keydown", onKeyDown);
 
-  // Navigate to product detail
-  const navigateToProduct = (product) => {
-    // Add to recently viewed (store only IDs)
-    let viewed = JSON.parse(localStorage.getItem("recentlyViewed") || "[]");
-    // Remove if already exists
-    const existingIndex = viewed.findIndex(id => id === product.documentId || id === product.id);
-    if (existingIndex !== -1) {
-      viewed.splice(existingIndex, 1);
+    if (defaultItems.length === 0) {
+      fetchTopPicksItems()
+        .then((items) => {
+          if (Array.isArray(items)) setDefaultItems(items);
+        })
+        .catch(() => {});
     }
-    // Add to beginning
-    viewed.unshift(product.documentId || product.id);
-    // Limit to 8
-    viewed = viewed.slice(0, 8);
-    localStorage.setItem("recentlyViewed", JSON.stringify(viewed));
-    // Navigate to product
-    router.push(`/product-detail/${product.documentId}`);
-    // Close the modal
-    const modal = document.getElementById('search');
-    if (modal) {
-      const bootstrapModal = window.bootstrap && window.bootstrap.Modal.getInstance(modal);
-      if (bootstrapModal) {
-        bootstrapModal.hide();
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [searchOpen, closeSearch, defaultItems.length]);
+
+  // Debounced live search via Strapi product + variant index
+  useEffect(() => {
+    if (!searchOpen) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const items = await searchProductsWithVariants(trimmed);
+        if (!cancelled) {
+          setResults(Array.isArray(items) ? items : []);
+          if (trimmed.length >= 2 && typeof window !== "undefined") {
+            if (window.fbq) {
+              window.fbq("track", "Search", {
+                search_string: trimmed,
+                content_type: "product",
+              });
+            }
+            if (window.dataLayer) {
+              window.dataLayer.push({
+                event: "search",
+                search_term: trimmed,
+              });
+            }
+          }
+        }
+      } catch {
+        if (!cancelled) setResults([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
+    }, 240);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, searchOpen]);
+
+  const handleSelectProduct = (product) => {
+    try {
+      const id = product.documentId || product.id;
+      if (id) {
+        let viewed = JSON.parse(localStorage.getItem("recentlyViewed") || "[]");
+        viewed = [id, ...viewed.filter((v) => v !== id)].slice(0, 8);
+        localStorage.setItem("recentlyViewed", JSON.stringify(viewed));
+      }
+    } catch {
+      // ignore storage errors
     }
+
+    closeSearch();
+    openProductSheet(product, 0);
   };
 
-  // Load more results
-  const handleLoadMore = async () => {
-    try {
-      const currentCount = searchResults.length;
-      const res = await fetchDataFromApi(`${SEARCH_PRODUCTS_API(searchQuery)}&pagination[start]=${currentCount}&pagination[limit]=8`);
-      // Filter out products that are inactive
-      const filteredResults = (res.data || [])
-        .map(product => transformProduct(product))
-        .filter(product => product && product.isActive === true);
-      setSearchResults(prev => [...prev, ...filteredResults]);
-    } catch (error) {
-      console.error("Error loading more products:", error);
-    }
-  };
+  const displayList = query.trim() ? results : defaultItems.slice(0, 12);
 
   return (
-    <div className="modal fade modal-search" id="search">
-      <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content">
-          <div className="d-flex justify-content-between align-items-center">
-            <h5>Search</h5>
-            <span
-              className="icon-close icon-close-popup"
-              data-bs-dismiss="modal"
-            />
-          </div>
-
-          <form className="form-search search-form" onSubmit={handleSearch}>
-            <fieldset className="text">
+    <AnimatePresence>
+      {searchOpen && (
+        <motion.div
+          key="ta-search-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search products"
+          className="ta-search-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <div className="ta-search-inner">
+            <motion.div
+              className="ta-search-bar"
+              initial={{ y: -14, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <Search size={20} color="#8b1e24" style={{ flexShrink: 0 }} />
               <input
-                type="text"
-                placeholder="What are you looking for?"
-                className=""
-                name="text"
-                tabIndex={0}
-                value={searchQuery}
-                onChange={handleInputChange}
-                aria-required="true"
-                required
+                autoFocus
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search corsets, kurtha, Dhaka..."
+                aria-label="Search products"
+                className="ta-search-input"
               />
-            </fieldset>
-            <button className="" type="submit">
-              <svg
-                className="icon"
-                width={20}
-                height={20}
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
+              <button
+                type="button"
+                aria-label="Close search"
+                onClick={closeSearch}
+                className="ta-icon-btn"
+                style={{ width: "40px", height: "40px", flexShrink: 0 }}
               >
-                <path
-                  d="M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z"
-                  stroke="#181818"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M21.35 21.0004L17 16.6504"
-                  stroke="#181818"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          </form>
+                <X size={19} />
+              </button>
+            </motion.div>
 
-
-
-          {searching && searchResults.length === 0 && (
-            <div className="text-center my-4">
-              <p>No products found matching "{searchQuery}"</p>
-            </div>
-          )}
-
-          {searching && searchResults.length > 0 && (
-            <div className="mt-4">
-              <h6 className="mb_16">Search Results</h6>
-              <div className="tf-grid-layout tf-col-2 lg-col-3 xl-col-4">
-                {searchResults.map((product, i) => (
-                  <div key={i} onClick={() => navigateToProduct(product)} style={{cursor: 'pointer'}}>
-                    <ProductCard1 product={product} />
-                  </div>
-                ))}
-              </div>
-              
-              {searchResults.length % 8 === 0 && searchResults.length > 0 && (
-                <div
-                  className="wd-load view-more-button text-center"
-                  onClick={handleLoadMore}
+            {/* Quick Suggestion Chips */}
+            <div className="ta-search-chips">
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setQuery(s)}
+                  className={`ta-search-chip ${query.toLowerCase() === s.toLowerCase() ? "is-active" : ""}`}
                 >
-                  <button
-                    className="tf-loading btn-loadmore tf-btn btn-reset"
-                  >
-                    <span className="text text-btn text-btn-uppercase">
-                      Load more
-                    </span>
-                  </button>
-                </div>
-              )}
+                  {s}
+                </button>
+              ))}
             </div>
-          )}
 
-          {!searching && recentlyViewed.length > 0 && (
-            <div className="mt-4">
-              <h6 className="mb_16">Recently viewed products</h6>
-              <div className="tf-grid-layout tf-col-2 lg-col-3 xl-col-4">
-                {recentlyViewed.slice(0, 8).map((product, i) => (
-                  <div key={i} onClick={() => navigateToProduct(product)} style={{cursor: 'pointer'}}>
-                    <ProductCard1 product={product} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+            <p
+              aria-live="polite"
+              style={{
+                marginTop: "22px",
+                marginBottom: "8px",
+                fontSize: "11px",
+                textTransform: "uppercase",
+                letterSpacing: "0.28em",
+                color: "rgba(20, 17, 15, 0.55)",
+                fontWeight: 600,
+              }}
+            >
+              {loading
+                ? "Searching..."
+                : query.trim()
+                ? `${results.length} ${results.length === 1 ? "result" : "results"}`
+                : "New Arrivals"}
+            </p>
+
+            <ul
+              style={{
+                listStyle: "none",
+                padding: 0,
+                margin: 0,
+                display: "grid",
+                gridTemplateColumns: "minmax(0, 1fr)",
+                gap: "4px",
+              }}
+            >
+              {displayList.map((p, i) => {
+                const thumbUrl = getBestImageUrl(p.imgSrc, "small") || DEFAULT_IMG;
+                const categoryText =
+                  (typeof p.collection === "string" ? p.collection : p.collection?.name || p.collection?.title) ||
+                  (typeof p.category === "string" ? p.category : p.category?.title) ||
+                  "Collection";
+                const formattedPrice = getDualPriceDisplay(
+                  p.price || 0,
+                  userCurrency || "NPR",
+                  exchangeRate
+                );
+
+                return (
+                  <motion.li
+                    key={`${p.documentId || p.id || i}-${p.variantId || "main"}`}
+                    style={{ minWidth: 0 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i, 8) * 0.03, duration: 0.3 }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSelectProduct(p)}
+                      className="ta-search-row"
+                    >
+                      <img
+                        src={thumbUrl}
+                        alt={p.title || "Product"}
+                        loading="lazy"
+                        style={{
+                          width: "56px",
+                          height: "80px",
+                          borderRadius: "12px",
+                          objectFit: "cover",
+                          flexShrink: 0,
+                          background: "#efeae0",
+                        }}
+                        onError={(e) => {
+                          e.currentTarget.src = DEFAULT_IMG;
+                        }}
+                      />
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span
+                          style={{
+                            display: "block",
+                            fontSize: "10px",
+                            textTransform: "uppercase",
+                            letterSpacing: "0.22em",
+                            color: "#8b1e24",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {categoryText}
+                        </span>
+                        <span
+                          style={{
+                            display: "block",
+                            marginTop: "3px",
+                            fontSize: "17px",
+                            fontWeight: 500,
+                            color: "#14110f",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {p.title || "Untitled Product"}
+                        </span>
+                      </span>
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          fontSize: "14px",
+                          fontWeight: 600,
+                          color: "rgba(20, 17, 15, 0.78)",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        {formattedPrice.primary.formatted}
+                      </span>
+                    </button>
+                  </motion.li>
+                );
+              })}
+            </ul>
+
+            {!loading && query.trim() && results.length === 0 && (
+              <p style={{ marginTop: "20px", fontSize: "15px", color: "rgba(20, 17, 15, 0.65)" }}>
+                Nothing matches &ldquo;{query}&rdquo; yet. Try a fabric, silhouette, or collection name.
+              </p>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

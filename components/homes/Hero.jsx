@@ -259,9 +259,14 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
         >
           {slides.map((slide, index) => {
             const HeadingTag = index === 0 ? "h1" : "h2";
+            const isSlideActive = index === activeSlideIndex;
+            const inactiveTabIndex = isSlideActive ? undefined : -1;
             return (
-              <SwiperSlide key={slide.id || index}>
-                <div className="ta-hero-slide-inner">
+              <SwiperSlide
+                key={slide.id || index}
+                className={isSlideActive ? "ta-hero-slide-active" : "ta-hero-slide-inactive"}
+              >
+                <div className="ta-hero-slide-inner" aria-hidden={!isSlideActive}>
                   {slide.mediaType === "video" && slide.videoSrc ? (
                     <video
                       ref={(el) => (videoRefs.current[index] = el)}
@@ -329,7 +334,11 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
                           <p className="teaser-description">{slide.description}</p>
                         </div>
                         <div className="teaser-actions">
-                          <Link href={slide.btnUrl || "/women"} className="teaser-btn-gold">
+                          <Link
+                            href={slide.btnUrl || "/women"}
+                            className="teaser-btn-gold"
+                            tabIndex={inactiveTabIndex}
+                          >
                             <span>{slide.btnText || "SHOP NOW"}</span>
                             <span className="arrow">→</span>
                           </Link>
@@ -355,7 +364,11 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
                           )}
 
                           <div className="ta-hero-actions">
-                            <Link href={slide.btnUrl || "/women"} className="ta-hero-cta-primary">
+                            <Link
+                              href={slide.btnUrl || "/women"}
+                              className="ta-hero-cta-primary"
+                              tabIndex={inactiveTabIndex}
+                            >
                               <span>{slide.btnText || "Shop This Look"}</span>
                               <ArrowUpRight size={18} strokeWidth={2.2} />
                             </Link>
@@ -364,6 +377,7 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
                               <Link
                                 href={slide.collectionUrl}
                                 className="ta-hero-cta-secondary d-none d-md-inline-flex"
+                                tabIndex={inactiveTabIndex}
                               >
                                 <span>{slide.collectionLabel || "View Collection"}</span>
                               </Link>
@@ -559,6 +573,18 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
           );
         }
 
+        /* Prevent inactive stacked fade slides from intercepting clicks over active CTAs */
+        .ta-hero-section .swiper-slide {
+          pointer-events: none;
+          z-index: 1;
+        }
+
+        .ta-hero-section .swiper-slide.swiper-slide-active,
+        .ta-hero-section .swiper:not(.swiper-fade) .ta-hero-slide-active {
+          pointer-events: auto;
+          z-index: 3;
+        }
+
         .ta-hero-content {
           position: absolute;
           top: 50%;
@@ -571,11 +597,23 @@ export default function Hero({ initialSlidesRaw = null, isMobileInitial = false 
 
         .ta-hero-copy {
           max-width: 440px;
-          pointer-events: auto;
+          pointer-events: none;
           display: flex;
           flex-direction: column;
           align-items: flex-start;
           gap: 13px;
+        }
+
+        .ta-hero-section .swiper-slide.swiper-slide-active .ta-hero-copy,
+        .ta-hero-section .swiper:not(.swiper-fade) .ta-hero-slide-active .ta-hero-copy,
+        .ta-hero-section .swiper-slide.swiper-slide-active .teaser-actions,
+        .ta-hero-section .swiper:not(.swiper-fade) .ta-hero-slide-active .teaser-actions {
+          pointer-events: auto;
+        }
+
+        .ta-hero-section .teaser-content-container,
+        .ta-hero-section .teaser-actions {
+          pointer-events: none;
         }
 
         .ta-hero-title {

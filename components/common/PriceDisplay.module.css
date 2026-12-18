@@ -1,0 +1,101 @@
+.display {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inline {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  vertical-align: middle;
+}
+
+.main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.current {
+  font-weight: 600;
+  color: #333;
+}
+
+.old {
+  text-decoration: line-through;
+  color: #999;
+  font-weight: 400;
+}
+
+.badge {
+  background: #ff4444;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.small .current {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+.small .old {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+.small .badge {
+  font-size: 9px !important;
+  padding: 1px 4px;
+  line-height: 1.2 !important;
+}
+
+.normal .current {
+  font-size: 16px !important;
+  line-height: 1.4 !important;
+}
+
+.normal .old {
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+}
+
+.large .current {
+  font-size: 24px !important;
+  line-height: 1.4 !important;
+}
+
+.large .old {
+  font-size: 20px !important;
+  line-height: 1.4 !important;
+}
+
+.large .badge {
+  font-size: 12px !important;
+  padding: 4px 8px;
+  line-height: 1.2 !important;
+}
+
+@media (max-width: 768px) {
+  .large .current {
+    font-size: 20px;
+  }
+
+  .large .old {
+    font-size: 16px;
+  }
+
+  .main {
+    gap: 6px;
+  }
+
+  .badge {
+    display: none;
+  }
+}
+

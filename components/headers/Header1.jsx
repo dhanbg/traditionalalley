@@ -10,12 +10,21 @@ import { useSession, signIn, signOut } from "next-auth/react";
 import { useContextElement } from "@/context/Context";
 import Skiper58Navigation from "@/components/homes/Skiper58Navigation";
 
-export default function Header1({ fullWidth = false }) {
+export default function Header1({ fullWidth = false, transparentOverHero = false }) {
   const router = useRouter();
   const { data: session } = useSession();
   const user = session?.user;
 
   const [isMobile, setIsMobile] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!transparentOverHero) return;
+    const onScroll = () => setScrolled(window.scrollY > 32);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [transparentOverHero]);
 
   // Helper function to get user avatar with proxy for Google images
   const getUserAvatar = () => {
@@ -40,16 +49,31 @@ export default function Header1({ fullWidth = false }) {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  const isTransparent = transparentOverHero && !scrolled;
+
+  const heroHeaderClass = isTransparent
+    ? "header-hero-transparent"
+    : transparentOverHero
+      ? "header-hero-scrolled"
+      : "";
+
   return (
     <header
       id="header"
-      className={`header-default ${fullWidth ? "header-fullwidth" : ""} `}
+      className={`header-default ${fullWidth ? "header-fullwidth" : ""} ${heroHeaderClass}`}
       style={{
-        backgroundColor: '#ffffff',
-        boxShadow: '0 2px 20px rgba(0, 0, 0, 0.08)',
-        borderBottom: '1px solid rgba(0, 0, 0, 0.05)',
-        position: 'sticky',
+        backgroundColor: isTransparent
+          ? 'transparent'
+          : transparentOverHero
+            ? 'rgba(245, 238, 226, 0.92)'
+            : '#ffffff',
+        backdropFilter: transparentOverHero && !isTransparent ? 'blur(12px)' : 'none',
+        boxShadow: isTransparent ? 'none' : '0 2px 20px rgba(0, 0, 0, 0.08)',
+        borderBottom: isTransparent ? 'none' : '1px solid rgba(0, 0, 0, 0.05)',
+        position: transparentOverHero ? 'fixed' : 'sticky',
         top: 0,
+        left: 0,
+        right: 0,
         zIndex: 1000,
         transition: 'all 0.3s ease'
       }}
@@ -61,14 +85,18 @@ export default function Header1({ fullWidth = false }) {
         }}>
           <div className="col-md-4 col-3 d-xl-none">
             <div className="d-flex align-items-center">
-              <a
-                href="#mobileMenu"
-                className="mobile-menu"
-                data-bs-toggle="offcanvas"
-                aria-controls="mobileMenu"
+              <button
+                type="button"
+                aria-label="Open menu"
+                className="mobile-menu ta-icon-btn ta-icon-btn--bare"
+                onClick={() => {
+                  import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+                    useAppSheetStore.getState().openMenu();
+                  });
+                }}
               >
-                <i className="icon icon-categories" />
-              </a>
+                <i className="icon icon-categories" style={{ fontSize: "20px", lineHeight: 1 }} />
+              </button>
               <div className="mobile-currency-flag ms-3">
                 <CurrencySwitcher className="header-currency-switcher mobile-flag-only" />
               </div>
@@ -114,8 +142,15 @@ export default function Header1({ fullWidth = false }) {
               </li>
               <li className="nav-search">
                 <a
-                  href="#search"
-                  data-bs-toggle="modal"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Search products"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+                      useAppSheetStore.getState().openSearch();
+                    });
+                  }}
                   className="nav-icon-item"
                 >
                   <svg
@@ -143,12 +178,58 @@ export default function Header1({ fullWidth = false }) {
                   </svg>
                 </a>
               </li>
+              <li className="nav-desktop-bag d-none d-xl-inline-flex align-items-center">
+                <button
+                  type="button"
+                  aria-label="Open shopping bag"
+                  className="ta-bag-pill"
+                  onClick={() => {
+                    import("@/utils/openCartModal").then(({ openCartModal }) => {
+                      openCartModal().catch(() => {});
+                    });
+                  }}
+                >
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.65"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 8h14l-1 12H6L5 8Z" />
+                    <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+                  </svg>
+                  <span>Bag</span>
+                  <span className="ta-bag-pill-count">
+                    <CartLength />
+                  </span>
+                </button>
+              </li>
+              <li className="nav-desktop-menu d-none d-xl-inline-flex align-items-center">
+                <button
+                  type="button"
+                  aria-label="Open menu"
+                  className="ta-icon-btn"
+                  onClick={() => {
+                    import("@/store/useAppSheetStore").then(({ useAppSheetStore }) => {
+                      useAppSheetStore.getState().openMenu();
+                    });
+                  }}
+                >
+                  <i className="icon icon-categories" style={{ fontSize: "18px", lineHeight: 1 }} />
+                </button>
+              </li>
               {user ? (
                 <>
                   <li className="nav-account">
                     <div className="dropdown">
                       <a
-                        href="#"
+                        role="button"
+                        tabIndex={0}
                         className="nav-icon-item dropdown-toggle"
                         data-bs-toggle="dropdown"
                         aria-expanded="false"
@@ -287,7 +368,8 @@ export default function Header1({ fullWidth = false }) {
                         }}>
                           <a
                             className="dropdown-item d-flex align-items-center"
-                            href="#"
+                            role="button"
+                            tabIndex={0}
                             onClick={(e) => {
                               e.preventDefault();
                               signOut();
@@ -377,7 +459,7 @@ export default function Header1({ fullWidth = false }) {
                 </>
               ) : (
                 <li onClick={() => signIn()} className="nav-account">
-                  <a href="#" className="nav-icon-item">
+                  <a role="button" tabIndex={0} className="nav-icon-item">
                     <svg
                       className="icon"
                       width={20}
@@ -406,7 +488,8 @@ export default function Header1({ fullWidth = false }) {
               )}
               <li className="nav-cart">
                 <a
-                  href="#"
+                  role="button"
+                  tabIndex={0}
                   onClick={(e) => {
                     e.preventDefault();
                     import('@/utils/openCartModal').then(({ openCartModal }) => {
@@ -417,19 +500,19 @@ export default function Header1({ fullWidth = false }) {
                 >
                   <svg
                     className="icon"
-                    width={20}
-                    height={20}
+                    width={22}
+                    height={22}
                     viewBox="0 0 24 24"
                     fill="none"
+                    stroke="#181818"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                     xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
                   >
-                    <path
-                      d="M7 4V2C7 1.45 7.45 1 8 1H16C16.55 1 17 1.45 17 2V4M20 7H4L5 19H19L20 7Z"
-                      stroke="#181818"
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                    <path d="M5 8h14l-1 12H6L5 8Z" />
+                    <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
                   </svg>
                   <span className="count-box" suppressHydrationWarning>
                     <CartLength />

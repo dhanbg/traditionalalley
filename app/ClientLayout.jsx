@@ -6,13 +6,13 @@ import Context from "@/context/Context";
 import { ToastProvider } from "@/context/ToastContext";
 import ScrollTop from "@/components/common/ScrollTop";
 import NextTopLoader from 'nextjs-toploader';
-import CenterLoader from "@/components/common/CenterLoader";
 import { SessionProvider } from "next-auth/react";
-import { ThemeProvider } from "@/components/ui/skiper-ui/theme-provider";
-import ThemeToggleButton from "@/components/ui/skiper-ui/theme-toggle-button";
 import QueryProvider from "@/providers/QueryProvider";
 
 // Code-split heavy modals and non-critical widgets to reduce initial bundle size
+const MenuDrawer = dynamic(() => import("@/components/modals/MenuDrawer"), { ssr: false });
+const ProductSheet = dynamic(() => import("@/components/modals/ProductSheet"), { ssr: false });
+const CartSheet = dynamic(() => import("@/components/modals/CartSheet"), { ssr: false });
 const CartModal = dynamic(() => import("@/components/modals/CartModal"), { ssr: false });
 const Compare = dynamic(() => import("@/components/modals/Compare"), { ssr: false });
 const MobileMenu = dynamic(() => import("@/components/modals/MobileMenu"), { ssr: false });
@@ -26,6 +26,12 @@ export default function ClientLayout({ children }) {
   
   useEffect(() => {
     if (typeof window !== "undefined") {
+      document.documentElement.classList.remove("dark");
+      try {
+        if (localStorage.getItem("theme") === "dark") {
+          localStorage.removeItem("theme");
+        }
+      } catch {}
       import("bootstrap/dist/js/bootstrap.esm").catch(() => {});
     }
   }, []);
@@ -134,29 +140,25 @@ export default function ClientLayout({ children }) {
   return (
     <SessionProvider refetchOnWindowFocus={false} refetchInterval={0}>
       <QueryProvider>
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-          <ToastProvider>
-            <Context>
-              <NextTopLoader showSpinner={false} />
-              <CenterLoader />
-              <div id="wrapper">{children}</div>
-              {!isAdminRoute && (
-                <>
-                  <CartModal />
-                  <Compare />
-                  <MobileMenu />
-                  <SearchModal />
-                  <SizeGuide />
-                  <Categories />
-                  <ScrollTop />
-                  <EnhancedWhatsApp />
-                  {/* Floating Dark Mode Toggle Button */}
-                  <ThemeToggleButton className="floating-theme-toggle" start="bottom-left" />
-                </>
-              )}
-            </Context>
-          </ToastProvider>
-        </ThemeProvider>
+        <ToastProvider>
+          <Context>
+            <NextTopLoader showSpinner={false} />
+            <div id="wrapper">{children}</div>
+            {!isAdminRoute && (
+              <>
+                <CartSheet />
+                <ProductSheet />
+                <MenuDrawer />
+                <Compare />
+                <SearchModal />
+                <SizeGuide />
+                <Categories />
+                <ScrollTop />
+                <EnhancedWhatsApp />
+              </>
+            )}
+          </Context>
+        </ToastProvider>
       </QueryProvider>
     </SessionProvider>
   );

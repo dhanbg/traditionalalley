@@ -158,16 +158,6 @@ export default function CategoryFaq({ type = "women" }) {
                 );
               })}
             </ul>
-
-            {/* Quick Links Cross-Navigation */}
-            <div className="text-center mt_40">
-              <Link href="/collections" className="tf-btn btn-fill" style={{ marginRight: "12px" }}>
-                <span className="text text-button">Browse All Collections</span>
-              </Link>
-              <Link href="/contact" className="tf-btn btn-line">
-                <span className="text text-button">Custom Order Inquiries</span>
-              </Link>
-            </div>
           </div>
         </div>
       </div>

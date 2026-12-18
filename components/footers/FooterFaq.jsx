@@ -1,5 +1,6 @@
 "use client";
-import React from "react";
+
+import React, { useState } from "react";
 import SafeEmail from "@/components/common/SafeEmail";
 
 const FAQ_ITEMS = [
@@ -19,13 +20,13 @@ const FAQ_ITEMS = [
     id: "footer-accordion-3",
     question: "How long does shipping take?",
     answer:
-      "Domestic: Zone 1 (3–5 business days), Zone 2 (5–7), Zone 3 (6–8). International: Express (12–15 business days), Economy (16–21). Times exclude 1–2 business days for order processing and may vary due to remote areas or customs. Tracking is shared by email once dispatched.",
+      "Domestic: Zone 1 (3–5 business days), Zone 2 (5–7), Zone 3 (6–8). International: Express (12–15 business days), Economy (16–21). Times exclude 1–2 business days for order processing and may vary due to remote areas or customs.",
   },
   {
     id: "footer-accordion-4",
     question: "What payment methods do you accept?",
     answer:
-      "We accept Visa and Mastercard for international customers. In Nepal, we support payments through major local banks and mobile wallets. All payments are processed securely at checkout; we never store card details.",
+      "We accept Visa and Mastercard for international customers. In Nepal, we support Khalti, eSewa, ConnectIPS, and major local banks as well as Cash on Delivery.",
   },
   {
     id: "footer-accordion-5",
@@ -40,39 +41,49 @@ const FAQ_ITEMS = [
   },
 ];
 
-export default function FooterFaq() {
+export default function FooterFaq({ dark = false }) {
+  // Always starts closed by default under Information
+  const [sectionOpen, setSectionOpen] = useState(false);
+  const [openItemId, setOpenItemId] = useState(null);
+
   return (
-    <div
-      className="footer-faqs container"
-      style={{ marginBottom: "32px", paddingBottom: "32px" }}
-    >
-      <h4 className="mt-4 mb-3 text-center">FAQ</h4>
-      <ul className="accordion-product-wrap style-faqs" id="footer-accordion-faq">
-        {FAQ_ITEMS.map((item) => (
-          <li key={item.id} className="accordion-product-item">
-            <a
-              className="accordion-title collapsed"
-              data-bs-toggle="collapse"
-              href={`#${item.id}`}
-              role="button"
-              aria-expanded="false"
-              aria-controls={item.id}
-            >
-              <h6>{item.question}</h6>
-              <span className="btn-open-sub" aria-hidden="true" />
-            </a>
-            <div
-              id={item.id}
-              className="collapse accordion-faqs-content"
-              data-bs-parent="#footer-accordion-faq"
-            >
-              <div className="accordion-product-content">
-                <p>{item.answer}</p>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+    <div className={`ta-footer-faq ${dark ? "is-dark" : ""}`}>
+      <button
+        type="button"
+        aria-expanded={sectionOpen}
+        aria-controls="ta-footer-faq-list"
+        onClick={() => setSectionOpen((prev) => !prev)}
+        className="ta-footer-faq-trigger"
+      >
+        <span>FAQ</span>
+        <span className={`ta-footer-faq-plus ${sectionOpen ? "is-open" : ""}`} aria-hidden="true">
+          +
+        </span>
+      </button>
+
+      {sectionOpen && (
+        <ul id="ta-footer-faq-list" className="ta-footer-faq-list">
+          {FAQ_ITEMS.map((item) => {
+            const isItemOpen = openItemId === item.id;
+            return (
+              <li key={item.id} className="ta-footer-faq-item">
+                <button
+                  type="button"
+                  aria-expanded={isItemOpen}
+                  onClick={() => setOpenItemId((prev) => (prev === item.id ? null : item.id))}
+                  className="ta-footer-faq-q"
+                >
+                  <span>{item.question}</span>
+                  <span className={`ta-footer-faq-q-icon ${isItemOpen ? "is-open" : ""}`} aria-hidden="true">
+                    +
+                  </span>
+                </button>
+                {isItemOpen && <div className="ta-footer-faq-a">{item.answer}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

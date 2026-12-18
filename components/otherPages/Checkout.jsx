@@ -44,7 +44,7 @@ const buildProductDetailHref = (item) => {
 //     code: "Mo234231",
 //   },
 // ];
-export default function Checkout() {
+export default function Checkout({ onBackToBag = null } = {}) {
   const [activeDiscountIndex, setActiveDiscountIndex] = useState(1);
   const {
     cartProducts,
@@ -1494,9 +1494,15 @@ export default function Checkout() {
               <div className="empty-cart p-5">
                 <h3 className="mb-3">No items selected for checkout</h3>
                 <p className="mb-4">Please go back to your cart and select items to checkout.</p>
-                <Link href="/shopping-cart" className="tf-btn">
-                  <span className="text">Return to Cart</span>
-                </Link>
+                {onBackToBag ? (
+                  <button type="button" onClick={onBackToBag} className="tf-btn">
+                    <span className="text">Return to Bag</span>
+                  </button>
+                ) : (
+                  <Link href="/shopping-cart" className="tf-btn">
+                    <span className="text">Return to Cart</span>
+                  </Link>
+                )}
               </div>
             </div>
           </div>

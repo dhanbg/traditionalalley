@@ -1,0 +1,55 @@
+.bar {
+  overflow: hidden;
+  background: #f5eee2;
+  border-top: 1px solid rgba(15, 34, 25, 0.1);
+  border-bottom: 1px solid rgba(15, 34, 25, 0.1);
+  padding: 10px 0;
+  color: #0f2219;
+}
+
+.track {
+  display: flex;
+  width: max-content;
+  gap: 36px;
+  white-space: nowrap;
+  animation: taMarqueeScroll 20s linear infinite;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 36px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.red {
+  color: #d61f2c;
+  font-weight: 600;
+}
+
+.star {
+  color: #b8883a;
+  font-size: 11px;
+}
+
+@keyframes taMarqueeScroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (min-width: 768px) {
+  .item {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    animation: none;
+  }
+}
+

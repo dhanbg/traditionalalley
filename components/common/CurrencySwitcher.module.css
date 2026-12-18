@@ -1,0 +1,154 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 14px !important;
+  min-width: 80px;
+  line-height: 1.4 !important;
+}
+
+.trigger:hover {
+  border-color: #ccc;
+  background: #f8f9fa;
+}
+
+.flag {
+  width: 20px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.code {
+  font-weight: 500;
+  color: #333;
+  font-size: 14px !important;
+  min-width: 40px;
+  display: flex;
+  align-items: center;
+  line-height: 1.4 !important;
+}
+
+.dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f0f0;
+  transition: background-color 0.2s;
+}
+
+.option:last-child {
+  border-bottom: none;
+}
+
+.option:hover {
+  background: #f8f9fa;
+}
+
+.optionActive {
+  background: #e3f2fd;
+}
+
+.check {
+  margin-left: 8px;
+  color: #2196f3;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+}
+
+/* Mobile flag only styling - for nav positioning */
+.root:global(.mobile-flag-only) .trigger {
+  gap: 0;
+  padding: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  align-items: center;
+  min-width: auto;
+  transition: all 0.2s ease;
+}
+
+.root:global(.mobile-flag-only) .trigger:hover {
+  background: rgba(255, 255, 255, 1);
+  border-color: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.root:global(.mobile-flag-only) .code {
+  display: none;
+}
+
+.root:global(.mobile-flag-only) .flag {
+  width: 18px;
+  height: 14px;
+}
+
+.root:global(.mobile-flag-only) .dropdown {
+  min-width: 120px;
+  left: -20px;
+}
+
+@media (max-width: 768px) {
+  .root:not(:global(.mobile-flag-only)) .trigger {
+    gap: 0;
+    padding: 8px;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    min-width: auto;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .root:not(:global(.mobile-flag-only)) .code {
+    display: none;
+  }
+
+  .root:not(:global(.mobile-flag-only)) .flag {
+    width: 18px;
+    height: 14px;
+  }
+
+  .option {
+    padding: 10px;
+  }
+
+  .root:not(:global(.mobile-flag-only)) .dropdown {
+    min-width: 120px;
+  }
+}
+

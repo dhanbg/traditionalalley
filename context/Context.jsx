@@ -1529,7 +1529,8 @@ export default function Context({ children }) {
           }
         }
       } else {
-        console.warn('⚠️ [removeFromCart] No user logged in, cannot do fallback lookup');
+        // Guest shopper has no backend cart row; local removal already succeeded
+        return;
       }
 
       console.error('❌ [removeFromCart] ALL deletion attempts failed!');
