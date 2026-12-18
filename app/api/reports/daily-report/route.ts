@@ -178,13 +178,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const API_URL = process.env.STRAPI_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'https://admin.traditionalalley.com.np';
-    const STRAPI_API_TOKEN = process.env.STRAPI_API_TOKEN;
-
-    const headers = {
-      Authorization: `Bearer ${STRAPI_API_TOKEN}`,
-      'Content-Type': 'application/json',
-    };
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://admin.traditionalalley.com.np';
 
     const isDateInRange = (dStr?: string | null) => {
       if (!dStr) return false;
@@ -201,10 +195,11 @@ export async function GET(request: NextRequest) {
       let hasTestPayment = false;
       let isApiHealthy = true;
 
+      const { handleStrapiRequest } = await import('@/lib/db/strapiCompat');
       const [usersSettled, cartsSettled, bagsSettled] = await Promise.allSettled([
-        axios.get(`${API_URL}/api/user-data?pagination[pageSize]=500&sort=createdAt:desc`, { headers, timeout: 8000 }),
-        axios.get(`${API_URL}/api/carts?pagination[pageSize]=500`, { headers, timeout: 8000 }),
-        axios.get(`${API_URL}/api/user-bags?pagination[pageSize]=500&populate=*&sort=updatedAt:desc`, { headers, timeout: 8000 }),
+        handleStrapiRequest('GET', '/api/user-data?pagination[pageSize]=500&sort=createdAt:desc').then((r) => ({ data: r.body })),
+        handleStrapiRequest('GET', '/api/carts?pagination[pageSize]=500').then((r) => ({ data: r.body })),
+        handleStrapiRequest('GET', '/api/user-bags?pagination[pageSize]=500&populate=*&sort=updatedAt:desc').then((r) => ({ data: r.body })),
       ]);
 
       // 1a. User Registrations

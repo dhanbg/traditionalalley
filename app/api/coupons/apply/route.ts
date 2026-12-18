@@ -1,53 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { applyCouponDirect } from '@/lib/db/coupons';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    
     if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const body = await request.json();
     const { couponId } = body;
-
     if (!couponId) {
+      return NextResponse.json({ error: 'Coupon ID is required' }, { status: 400 });
+    }
+
+    const result = await applyCouponDirect({ couponId, userId: session.user.id });
+    if (!result.ok) {
       return NextResponse.json(
-        { error: 'Coupon ID is required' },
-        { status: 400 }
+        { error: result.body?.error?.message || 'Failed to apply coupon' },
+        { status: result.status }
       );
     }
 
-    // Call Strapi API to apply coupon with userId
-    const response = await fetch(`${getStrapiInternalUrl()}/api/coupons/apply`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
-      },
-      body: JSON.stringify({ couponId, userId: session.user.id }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: data.error?.message || 'Failed to apply coupon' },
-        { status: response.status }
-      );
-    }
-
-    return NextResponse.json(data);
+    return NextResponse.json(result.body);
   } catch (error) {
     console.error('Error applying coupon:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

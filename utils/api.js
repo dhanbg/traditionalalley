@@ -274,13 +274,85 @@ const executeWithRetry = async (fetchUrl, fetchOptions, timeoutMs = 20000) => {
   }
 };
 
+const DIRECT_DB_RESOURCES = new Set([
+  'products', 'product',
+  'product-variants', 'product-variant',
+  'categories', 'category',
+  'collections', 'collection',
+  'top-picks', 'top-pick',
+  'offers', 'offer',
+  'hero-slides', 'hero-slide',
+  'instagrams', 'instagram',
+  'shipping-rates', 'shipping-rate',
+  'coupons', 'coupon',
+  'customer-reviews', 'customer-review',
+  'carts', 'cart',
+  'user-bags', 'user-bag',
+  'user-data', 'user-datas',
+  'wishlists', 'wishlist',
+  'global', 'globals',
+  'about', 'abouts',
+  'articles', 'authors', 'blogs', 'hero-colls',
+]);
+
+const RESERVED_SUBROUTES = new Set([
+  'delete', 'delete-item', 'update-cod', 'update-orders', 'update-stock',
+  'validate', 'apply', 'apply-direct', 'welcome-status',
+]);
+
+function isDirectDbEndpoint(endpoint) {
+  if (!endpoint || typeof endpoint !== 'string') return false;
+  let pathPart = endpoint.split('?')[0];
+  if (pathPart.includes('/api/')) pathPart = pathPart.substring(pathPart.indexOf('/api/'));
+  const clean = pathPart.replace(/^\/+/, '');
+  if (!clean.startsWith('api/')) return false;
+  const segs = clean.slice(4).split('/').filter(Boolean);
+  if (segs.length === 0 || segs.length > 2) return false;
+  if (!DIRECT_DB_RESOURCES.has(segs[0])) return false;
+  if (segs[1] && RESERVED_SUBROUTES.has(segs[1])) return false;
+  return true;
+}
+
+async function runDirectDb(method, endpoint, body) {
+  let clean = endpoint;
+  if (clean.includes('/api/')) clean = clean.substring(clean.indexOf('/api/'));
+  const { handleStrapiRequest } = await import('@/lib/db/strapiCompat');
+  return handleStrapiRequest(method, clean, body);
+}
+
 export const fetchDataFromApi = async (endpoint) => {
   const isServer = typeof window === 'undefined';
-  const serverToken = isServer ? (STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN || '') : '';
 
-  if (isServer && !serverToken) {
-    console.error(`❌ [fetchDataFromApi] Server-side fetch to '${endpoint}' missing STRAPI_API_TOKEN.`);
+  // Server-side direct Drizzle ORM -> Neon PostgreSQL (zero HTTP / Strapi needed)
+  if (isServer && isDirectDbEndpoint(endpoint)) {
+    try {
+      let processed = endpoint;
+      if (processed.startsWith('/api/carts') && !processed.includes('status=') && !processed.includes('publicationState=')) {
+        const sep = processed.includes('?') ? '&' : '?';
+        processed = `${processed}${sep}status=draft&publicationState=preview`;
+      }
+      const dbRes = await runDirectDb('GET', processed);
+      if (dbRes.status >= 400) {
+        return {
+          success: false,
+          error: `HTTP error! status: ${dbRes.status}`,
+          status: dbRes.status,
+          detail: dbRes.body,
+          data: null,
+        };
+      }
+      return dbRes.body;
+    } catch (dbErr) {
+      console.error(`[Drizzle DB] Direct GET failed for ${endpoint}:`, dbErr?.message || dbErr);
+      return {
+        data: null,
+        meta: { error: dbErr?.message || 'Database error' },
+        success: false,
+      };
+    }
   }
+
+  const serverToken = isServer ? (STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN || '') : '';
 
   const options = {
     method: "GET",
@@ -395,6 +467,14 @@ export const fetchDataFromApi = async (endpoint) => {
 }
 
 export const createData = async (endpoint, data) => {
+  if (typeof window === 'undefined' && isDirectDbEndpoint(endpoint)) {
+    const dbRes = await runDirectDb('POST', endpoint, data);
+    if (dbRes.status >= 400) {
+      throw new Error(`HTTP error! status: ${dbRes.status}, body: ${JSON.stringify(dbRes.body)}`);
+    }
+    return dbRes.body;
+  }
+
   const isRoute = isNextApiRoute(endpoint);
   const headers = {
     "Content-Type": "application/json",
@@ -428,6 +508,17 @@ export const createData = async (endpoint, data) => {
 };
 
 export const updateData = async (endpoint, data) => {
+  if (typeof window === 'undefined' && isDirectDbEndpoint(endpoint)) {
+    const dbRes = await runDirectDb('PUT', endpoint, data);
+    if (dbRes.status >= 400) {
+      const error = new Error(`Update failed: ${dbRes.status}`);
+      error.status = dbRes.status;
+      error.detail = dbRes.body;
+      throw error;
+    }
+    return dbRes.body;
+  }
+
   const fetchUrl = getFetchUrl(endpoint);
   const isRoute = isNextApiRoute(endpoint);
   
@@ -547,6 +638,17 @@ export const updateData = async (endpoint, data) => {
 }
 
 export const deleteData = async (endpoint) => {
+  if (typeof window === 'undefined' && isDirectDbEndpoint(endpoint)) {
+    const dbRes = await runDirectDb('DELETE', endpoint);
+    if (dbRes.status >= 400 && dbRes.status !== 404) {
+      const error = new Error(`Delete failed: ${dbRes.status}`);
+      error.status = dbRes.status;
+      error.detail = dbRes.body;
+      throw error;
+    }
+    return dbRes.body || { success: true };
+  }
+
   let cleanEndpoint = endpoint;
   
   try {
@@ -571,22 +673,11 @@ export const deleteData = async (endpoint) => {
             const resData = await res.json().catch(() => ({ success: true }));
             return resData;
           }
-        }
-
-        // Try Strapi /api/carts/delete-item
-        const strapiDeleteUrl = getFetchUrl('/api/carts/delete-item');
-        const strapiRes = await fetch(strapiDeleteUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(STRAPI_API_TOKEN && typeof window === 'undefined' ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
-          },
-          body: JSON.stringify({ documentId: cartId }),
-        });
-
-        if (strapiRes.ok) {
-          const sData = await strapiRes.json().catch(() => ({ success: true, deletedId: cartId }));
-          return sData;
+          const errText = await res.text().catch(() => '');
+          const error = new Error(`Delete failed: ${res.status}`);
+          error.status = res.status;
+          error.detail = errText;
+          throw error;
         }
       }
     }
@@ -945,12 +1036,17 @@ export const updateProductStock = async (purchasedProducts) => {
       let sizeStocks = null;
       
       // Check if this is a variant product
-      if (product.variantId && currentProduct.variants && currentProduct.variants.length > 0) {
+      const productVariants = currentProduct.product_variants || currentProduct.variants || [];
+      let isVariantUpdate = false;
+      let variantDocumentId = null;
+      if (product.variantId && productVariants.length > 0) {
         // Find the specific variant
-        const variant = currentProduct.variants.find(v => v.documentId === product.variantId);
+        const variant = productVariants.find(v => v.documentId === product.variantId);
         if (variant && variant.size_stocks) {
           stockToUpdate = variant;
-          updateEndpoint = `/api/variants/${variant.documentId}`;
+          isVariantUpdate = true;
+          variantDocumentId = variant.documentId;
+          updateEndpoint = `/api/product-variants/${variant.documentId}`;
           sizeStocks = variant.size_stocks;
         }
       }
@@ -1009,8 +1105,27 @@ export const updateProductStock = async (purchasedProducts) => {
         }
       };
       
-      // Update the product or variant
-      const updateResponse = await updateData(updateEndpoint, stockUpdatePayload);
+      // Update the product or variant (use /api/products/update-stock in browser to avoid missing /api/product-variants/[id] route)
+      let updateResponse;
+      if (typeof window !== 'undefined') {
+        const res = await fetch('/api/products/update-stock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            documentId: currentProduct.documentId,
+            isVariant: isVariantUpdate,
+            variantDocumentId,
+            title: stockToUpdate.title || currentProduct.title,
+            size_stocks: updatedSizeStocks,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Update failed: ${res.status}`);
+        }
+        updateResponse = await res.json();
+      } else {
+        updateResponse = await updateData(updateEndpoint, stockUpdatePayload);
+      }
       
       if (updateResponse && updateResponse.data) {
         updateResults.push({ 

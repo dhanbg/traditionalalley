@@ -1,42 +1,15 @@
 import { NextResponse } from 'next/server';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
-
-const getStrapiUrl = () => getStrapiInternalUrl();
-const STRAPI_TOKEN = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN;
+import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export async function PUT(request, { params }) {
   const resolvedParams = await params;
   const id = resolvedParams?.id;
   try {
     const body = await request.json();
-    const apiUrl = `${getStrapiUrl()}/api/carts/${id}`;
-
-    // Send POST with Method Override for Cloudflare compatibility
-    let res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        'Content-Type': 'application/json',
-        'X-HTTP-Method-Override': 'PUT',
-        'X-Method-Override': 'PUT',
-        'X-HTTP-Method': 'PUT'
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      return NextResponse.json({
-        error: 'Failed to update cart item',
-        details: errorText,
-        status: res.status
-      }, { status: res.status });
-    }
-
-    const data = await res.json().catch(() => ({ success: true }));
-    return NextResponse.json(data);
+    const res = await handleStrapiRequest('PUT', `/api/carts/${encodeURIComponent(id)}`, body);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', details: error?.message }, { status: 500 });
   }
 }
 
@@ -44,47 +17,12 @@ export async function DELETE(request, { params }) {
   const resolvedParams = await params;
   const id = resolvedParams?.id;
   try {
-    // 1. Try POST with DELETE override
-    const apiUrl = `${getStrapiUrl()}/api/carts/${id}`;
-    let res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        'X-HTTP-Method-Override': 'DELETE',
-        'X-Method-Override': 'DELETE',
-        'X-HTTP-Method': 'DELETE'
-      },
-    });
-
-    // 2. If not ok, try dedicated /api/carts/delete-item
-    if (!res.ok) {
-      const dedicatedUrl = `${getStrapiUrl()}/api/carts/delete-item`;
-      const dedicatedRes = await fetch(dedicatedUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${STRAPI_TOKEN}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ documentId: id }),
-      });
-
-      if (dedicatedRes.ok) {
-        res = dedicatedRes;
-      }
+    const res = await handleStrapiRequest('DELETE', `/api/carts/${encodeURIComponent(id)}`);
+    if (res.status === 404) {
+      return NextResponse.json({ success: true, deletedId: id });
     }
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      return NextResponse.json({
-        error: 'Failed to delete cart item',
-        details: errorText,
-        status: res.status
-      }, { status: res.status });
-    }
-
-    const data = await res.json().catch(() => ({ success: true, deletedId: id }));
-    return NextResponse.json(data);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', details: error?.message }, { status: 500 });
   }
 }

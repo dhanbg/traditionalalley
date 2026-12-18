@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
-const API_TOKEN = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN;
- 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
@@ -11,78 +9,27 @@ export async function GET(request) {
     const populate = searchParams.get('populate') || '*';
     const pageSize = searchParams.get('pagination[pageSize]') || '1000';
     const page = searchParams.get('pagination[page]') || '1';
-    
-    // Build query parameters
+
     const queryParams = new URLSearchParams({
       populate,
       'pagination[pageSize]': pageSize,
-      'pagination[page]': page
+      'pagination[page]': page,
     });
-    
-    // Add any filter parameters
     for (const [key, value] of searchParams.entries()) {
-      if (key.startsWith('filters[')) {
-        queryParams.set(key, value);
-      }
+      if (key.startsWith('filters[')) queryParams.set(key, value);
     }
-    
-    const strapiUrl = `${getStrapiInternalUrl()}/api/shipping-rates?${queryParams.toString()}`;
-    
-    if (!API_TOKEN) {
-      return NextResponse.json(
-        { 
-          error: 'API token not configured',
-          message: 'STRAPI_API_TOKEN environment variable is missing'
-        },
-        { status: 500 }
-      );
-    }
-    
-    const response = await fetch(strapiUrl, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${API_TOKEN}`
-      },
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(20000),
-    });
-    
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Strapi API Error:', {
-        status: response.status,
-        statusText: response.statusText,
-        body: errorText
-      });
-      
-      return NextResponse.json(
-        { 
-          error: 'Failed to fetch shipping rates from Strapi',
-          details: errorText,
-          status: response.status
-        },
-        { status: response.status }
-      );
-    }
-    
-    const data = await response.json();
-    
-    return NextResponse.json(data, {
+
+    const res = await handleStrapiRequest('GET', `/api/shipping-rates?${queryParams.toString()}`);
+    return NextResponse.json(res.body, {
+      status: res.status,
       headers: {
         'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
       },
     });
-    
   } catch (error) {
     console.error('Shipping rates API error:', error);
-    
     return NextResponse.json(
-      { 
-        error: 'Internal server error',
-        message: error.message,
-        details: error.stack
-      },
+      { error: 'Internal server error', message: error?.message },
       { status: 500 }
     );
   }
@@ -91,57 +38,11 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const body = await request.json();
-    
-    const strapiUrl = `${getStrapiInternalUrl()}/api/shipping-rates`;
-    
-    if (!API_TOKEN) {
-      return NextResponse.json(
-        { 
-          error: 'API token not configured',
-          message: 'STRAPI_API_TOKEN environment variable is missing'
-        },
-        { status: 500 }
-      );
-    }
-    
-    const response = await fetch(strapiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${API_TOKEN}`
-      },
-      body: JSON.stringify(body)
-    });
-    
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Strapi API Error:', {
-        status: response.status,
-        statusText: response.statusText,
-      });
-      
-      return NextResponse.json(
-        { 
-          error: 'Failed to create shipping rate in Strapi',
-          status: response.status
-        },
-        { status: response.status }
-      );
-    }
-    
-    const data = await response.json();
-    
-    return NextResponse.json(data);
-    
+    const res = await handleStrapiRequest('POST', '/api/shipping-rates', body);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
     console.error('Shipping rates POST API error:', error?.message || error);
-    
-    return NextResponse.json(
-      { 
-        error: 'Internal server error',
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -156,47 +57,19 @@ export async function DELETE(request) {
       return NextResponse.json({ error: 'Missing documentId or documentIds' }, { status: 400 });
     }
 
-    if (!API_TOKEN) {
-      return NextResponse.json(
-        { error: 'API token not configured', message: 'STRAPI_API_TOKEN environment variable is missing' },
-        { status: 500 }
-      );
-    }
-
     if (body?.documentIds && Array.isArray(body.documentIds)) {
-      // Bulk delete
       let deletedCount = 0;
       for (const docId of body.documentIds) {
-        const delRes = await fetch(`${getStrapiInternalUrl()}/api/shipping-rates/${docId}`, {
-          method: 'DELETE',
-          headers: {
-            'Authorization': `Bearer ${API_TOKEN}`,
-            'Content-Type': 'application/json'
-          }
-        });
-        if (delRes.ok) deletedCount++;
+        const delRes = await handleStrapiRequest('DELETE', `/api/shipping-rates/${encodeURIComponent(docId)}`);
+        if (delRes.status < 300) deletedCount++;
       }
       return NextResponse.json({ success: true, deletedCount });
     }
 
-    const deleteUrl = `${getStrapiInternalUrl()}/api/shipping-rates/${targetId}`;
-    const response = await fetch(deleteUrl, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `Bearer ${API_TOKEN}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      return NextResponse.json({ error: 'Failed to delete shipping rate', details: errorText }, { status: response.status });
-    }
-
-    const data = await response.json().catch(() => ({ success: true }));
-    return NextResponse.json(data);
+    const res = await handleStrapiRequest('DELETE', `/api/shipping-rates/${encodeURIComponent(targetId)}`);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
     console.error('Shipping rates DELETE API error:', error);
-    return NextResponse.json({ error: 'Internal server error', message: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', message: error?.message }, { status: 500 });
   }
-}
+}

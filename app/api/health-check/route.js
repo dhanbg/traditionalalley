@@ -1,58 +1,24 @@
 import { NextResponse } from 'next/server';
-import { getStrapiInternalUrl, getStrapiToken } from '@/utils/urls';
+import { getPool } from '@/lib/db/index';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const token = getStrapiToken() || process.env.STRAPI_API_TOKEN || process.env.NEXT_PUBLIC_STRAPI_API_TOKEN || '';
-
+  const t0 = Date.now();
   try {
-    if (!token) {
-      return NextResponse.json({
-        status: 'error',
-        version: 'v3-token-bridge',
-        message: 'STRAPI_API_TOKEN is not configured in server environment variables',
-        envPresence: {
-          STRAPI_API_TOKEN: Boolean(process.env.STRAPI_API_TOKEN),
-          strapi_api_token: Boolean(process.env.strapi_api_token),
-          STRAPI_TOKEN: Boolean(process.env.STRAPI_TOKEN),
-          strapi_token: Boolean(process.env.strapi_token),
-          NEXT_PUBLIC_STRAPI_API_TOKEN: Boolean(process.env.NEXT_PUBLIC_STRAPI_API_TOKEN),
-        },
-        hint: 'Please add STRAPI_API_TOKEN to Vercel Project Settings -> Environment Variables and redeploy.'
-      }, { status: 500 });
-    }
-
-    // Ping Strapi backend
-    const testUrl = `${getStrapiInternalUrl()}/api/shipping-rates?pagination[pageSize]=1`;
-    const response = await fetch(testUrl, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
-      },
-      signal: AbortSignal.timeout(5000), // 5s timeout
-    });
-
-    if (!response.ok) {
-      return NextResponse.json({
-        status: 'error',
-        message: 'Failed to connect to Strapi',
-        upstreamStatus: response.status,
-      }, { status: response.status });
-    }
-
+    const pool = getPool();
+    const r = await pool.query('SELECT count(*)::int AS products FROM products WHERE published_at IS NOT NULL');
     return NextResponse.json({
       status: 'ok',
+      backend: 'drizzle-neon',
+      publishedProducts: r.rows[0]?.products ?? 0,
+      latencyMs: Date.now() - t0,
       timestamp: new Date().toISOString(),
-      strapiConnected: true,
-    }, {
-      headers: {
-        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
-      },
     });
   } catch (error) {
-    return NextResponse.json({
-      status: 'error',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    }, { status: 500 });
+    return NextResponse.json(
+      { status: 'error', backend: 'drizzle-neon', error: error?.message || 'DB error' },
+      { status: 500 }
+    );
   }
 }

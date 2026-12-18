@@ -1,53 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { validateCouponDirect } from '@/lib/db/coupons';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    
     if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const body = await request.json();
     const { code, orderAmount } = body;
-
     if (!code) {
-      return NextResponse.json(
-        { error: 'Coupon code is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Coupon code is required' }, { status: 400 });
     }
 
-    // Call Strapi API to validate coupon with userId
-    const response = await fetch(`${getStrapiInternalUrl()}/api/coupons/validate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
-      },
-      body: JSON.stringify({ code, orderAmount, userId: session.user.id }),
+    const result = await validateCouponDirect({
+      code,
+      orderAmount: Number(orderAmount) || 0,
+      userId: session.user.id,
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
+    if (!result.ok) {
       return NextResponse.json(
-        { error: data.error?.message || 'Invalid coupon code' },
-        { status: response.status }
+        { error: result.body?.error?.message || 'Invalid coupon code' },
+        { status: result.status }
       );
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(result.body);
   } catch (error) {
     console.error('Error validating coupon:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

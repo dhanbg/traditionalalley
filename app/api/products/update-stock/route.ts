@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 import { sendStockAlertEmail, StockAlertItem } from '@/utils/email';
-
-const STRAPI_TOKEN = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN;
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,120 +10,60 @@ export async function POST(request: NextRequest) {
     const isVariant = body.isVariant || body.data?.isVariant;
     const variantDocumentId = body.variantDocumentId || body.data?.variantDocumentId;
 
-    console.log(`📦 [API-ROUTE] /api/products/update-stock called:`, { documentId, isVariant, variantDocumentId, size_stocks });
+    const targetEndpoint =
+      isVariant && variantDocumentId
+        ? `/api/product-variants/${encodeURIComponent(variantDocumentId)}`
+        : `/api/products/${encodeURIComponent(documentId)}`;
 
-    // 1. Try POST with X-HTTP-Method-Override: PUT to /api/products/:id or /api/product-variants/:id
-    const targetEndpoint = isVariant && variantDocumentId
-      ? `/api/product-variants/${variantDocumentId}`
-      : `/api/products/${documentId}`;
-
-    const putUrl = `${getStrapiInternalUrl()}${targetEndpoint}`;
-    let res = await fetch(putUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        'X-HTTP-Method-Override': 'PUT',
-        'X-Method-Override': 'PUT',
-        'X-HTTP-Method': 'PUT'
-      },
-      body: JSON.stringify({ data: { size_stocks } })
-    });
-
-    // 2. If not ok, try dedicated /api/products/update-stock on Strapi
-    if (!res.ok) {
-      const dedicatedUrl = `${getStrapiInternalUrl()}/api/products/update-stock`;
-      const dedicatedRes = await fetch(dedicatedUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        },
-        body: JSON.stringify({ documentId, size_stocks, isVariant, variantDocumentId })
-      });
-
-      if (dedicatedRes.ok) {
-        res = dedicatedRes;
-      }
+    const res = await handleStrapiRequest('PUT', targetEndpoint, { data: { size_stocks } });
+    if (res.status >= 400) {
+      return NextResponse.json({ error: 'Failed to update stock', details: res.body }, { status: res.status });
     }
 
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error(`❌ [API-ROUTE] Failed to update stock: ${errorText}`);
-      return NextResponse.json({ error: 'Failed to update stock', details: errorText }, { status: res.status });
-    }
-
-    const data = await res.json();
-
-    // Automated inventory alert: If any size drops to 0 or <= 2, notify support@traditionalalley.com.np
     try {
       let parsedStocks = size_stocks;
       if (typeof parsedStocks === 'string') {
-        try { parsedStocks = JSON.parse(parsedStocks); } catch (e) {}
+        try {
+          parsedStocks = JSON.parse(parsedStocks);
+        } catch {}
       }
 
       if (parsedStocks && typeof parsedStocks === 'object') {
         const outOfStock: StockAlertItem[] = [];
         const lowStock: StockAlertItem[] = [];
-
         for (const [size, qty] of Object.entries(parsedStocks)) {
           const n = parseInt(qty as string, 10);
           if (!isNaN(n)) {
             if (n <= 0) {
               outOfStock.push({
-                title: body.title || `Product (${documentId || variantDocumentId})`,
+                title: body.title || res.body?.data?.title || `Product (${documentId || variantDocumentId})`,
                 size,
                 currentStock: 0,
                 documentId: documentId || variantDocumentId,
-                status: 'OUT_OF_STOCK'
+                status: 'OUT_OF_STOCK',
               });
             } else if (n <= 2) {
               lowStock.push({
-                title: body.title || `Product (${documentId || variantDocumentId})`,
+                title: body.title || res.body?.data?.title || `Product (${documentId || variantDocumentId})`,
                 size,
                 currentStock: n,
                 documentId: documentId || variantDocumentId,
-                status: 'LOW_STOCK'
+                status: 'LOW_STOCK',
               });
             }
           }
         }
-
         if (outOfStock.length > 0 || lowStock.length > 0) {
-          if (!body.title && documentId) {
-            (async () => {
-              try {
-                let resolvedTitle = body.title;
-                const pRes = await fetch(`${getStrapiInternalUrl()}/api/products/${documentId}`, {
-                  headers: STRAPI_TOKEN ? { Authorization: `Bearer ${STRAPI_TOKEN}` } : {},
-                  cache: 'no-store'
-                });
-                if (pRes.ok) {
-                  const pJson = await pRes.json();
-                  resolvedTitle = pJson.data?.title;
-                }
-                if (resolvedTitle) {
-                  outOfStock.forEach(i => i.title = resolvedTitle);
-                  lowStock.forEach(i => i.title = resolvedTitle);
-                }
-                await sendStockAlertEmail({ outOfStockItems: outOfStock, lowStockItems: lowStock });
-              } catch (e) {
-                sendStockAlertEmail({ outOfStockItems: outOfStock, lowStockItems: lowStock });
-              }
-            })();
-          } else {
-            sendStockAlertEmail({ outOfStockItems: outOfStock, lowStockItems: lowStock });
-          }
+          sendStockAlertEmail({ outOfStockItems: outOfStock, lowStockItems: lowStock }).catch(() => {});
         }
       }
     } catch (alertError) {
-      console.error('⚠️ [API-ROUTE] Stock alert trigger error:', alertError);
+      console.error('Stock alert trigger error:', alertError);
     }
 
-    return NextResponse.json(data);
-
+    return NextResponse.json(res.body);
   } catch (error: any) {
-    console.error('❌ [API-ROUTE] Error:', error);
+    console.error('Error updating stock:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

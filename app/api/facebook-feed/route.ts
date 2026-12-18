@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { INTERNAL_API_URL, STRAPI_API_TOKEN, API_URL } from '@/utils/urls';
+import { API_URL } from '@/utils/urls';
+import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 import { getBestImageUrl } from '@/utils/imageUtils';
 
 export const dynamic = 'force-dynamic';
@@ -82,25 +83,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const format = searchParams.get('format') || 'xml'; // 'xml' (default) or 'csv'
 
-    const token = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN;
-    const strapiUrl = `${INTERNAL_API_URL}/api/products?pagination[pageSize]=250&populate=*&publicationState=live`;
-
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    const dbRes = await handleStrapiRequest(
+      'GET',
+      '/api/products?pagination[pageSize]=250&populate=*&publicationState=live'
+    );
+    if (dbRes.status >= 400) {
+      throw new Error(`Database returned ${dbRes.status}`);
     }
-
-    const response = await fetch(strapiUrl, {
-      headers,
-      next: { revalidate: 3600 },
-      signal: AbortSignal.timeout(10000)
-    });
-
-    if (!response.ok) {
-      throw new Error(`Strapi returned ${response.status} ${response.statusText}`);
-    }
-
-    const json = await response.json();
+    const json = dbRes.body;
     const rawProducts = json.data || [];
 
     // Filter active products

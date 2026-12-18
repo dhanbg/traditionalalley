@@ -1,5 +1,4 @@
 import * as nodemailer from 'nodemailer';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from './urls';
 
 // Email configuration
 const emailConfig = {
@@ -756,8 +755,7 @@ export async function checkAndSendPostPurchaseStockAlert(
   try {
     if (!orderedProducts || orderedProducts.length === 0) return;
 
-    const strapiBase = getStrapiInternalUrl();
-    const token = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN || '';
+    const { handleStrapiRequest } = await import('@/lib/db/strapiCompat');
 
     const outOfStockItems: StockAlertItem[] = [];
     const lowStockItems: StockAlertItem[] = [];
@@ -772,13 +770,9 @@ export async function checkAndSendPostPurchaseStockAlert(
       // 1. Try by documentId if available
       if (item.documentId) {
         try {
-          const res = await fetch(`${strapiBase}/api/products/${item.documentId}?populate=*`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-            cache: 'no-store'
-          });
-          if (res.ok) {
-            const json = await res.json();
-            productData = json.data;
+          const res = await handleStrapiRequest('GET', `/api/products/${encodeURIComponent(item.documentId)}?populate=*`);
+          if (res.status < 400 && res.body?.data) {
+            productData = res.body.data;
           }
         } catch (e) {
           // ignore and fallback
@@ -788,18 +782,12 @@ export async function checkAndSendPostPurchaseStockAlert(
       // 2. Fallback: query by title in products
       if (!productData && title) {
         try {
-          const res = await fetch(
-            `${strapiBase}/api/products?filters[title][$eq]=${encodeURIComponent(title)}&populate=*`,
-            {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-              cache: 'no-store'
-            }
+          const res = await handleStrapiRequest(
+            'GET',
+            `/api/products?filters[title][$eq]=${encodeURIComponent(title)}&populate=*`
           );
-          if (res.ok) {
-            const json = await res.json();
-            if (json.data && json.data.length > 0) {
-              productData = json.data[0];
-            }
+          if (res.status < 400 && res.body?.data && res.body.data.length > 0) {
+            productData = res.body.data[0];
           }
         } catch (e) {
           // ignore
@@ -809,18 +797,12 @@ export async function checkAndSendPostPurchaseStockAlert(
       // 3. Fallback: query variants if not found in main products
       if (!productData && title) {
         try {
-          const res = await fetch(
-            `${strapiBase}/api/product-variants?filters[title][$eq]=${encodeURIComponent(title)}&populate=*`,
-            {
-              headers: token ? { Authorization: `Bearer ${token}` } : {},
-              cache: 'no-store'
-            }
+          const res = await handleStrapiRequest(
+            'GET',
+            `/api/product-variants?filters[title][$eq]=${encodeURIComponent(title)}&populate=*`
           );
-          if (res.ok) {
-            const json = await res.json();
-            if (json.data && json.data.length > 0) {
-              productData = json.data[0];
-            }
+          if (res.status < 400 && res.body?.data && res.body.data.length > 0) {
+            productData = res.body.data[0];
           }
         } catch (e) {
           // ignore
@@ -896,8 +878,7 @@ export async function sendWeeklyStockReportEmail(forceSend: boolean = false) {
       process.env.SMTP_USER ||
       'support@traditionalalley.com.np';
 
-    const strapiBase = getStrapiInternalUrl();
-    const token = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN || '';
+    const { handleStrapiRequest } = await import('@/lib/db/strapiCompat');
 
     console.log('📊 [WEEKLY-STOCK-REPORT] Scanning catalog inventory...');
 
@@ -906,18 +887,15 @@ export async function sendWeeklyStockReportEmail(forceSend: boolean = false) {
     const allProducts: any[] = [];
 
     while (true) {
-      const url = `${strapiBase}/api/products?pagination[page]=${page}&pagination[pageSize]=${pageSize}&populate=*`;
-      const res = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: 'no-store'
-      });
+      const url = `/api/products?pagination[page]=${page}&pagination[pageSize]=${pageSize}&populate=*`;
+      const res = await handleStrapiRequest('GET', url);
 
-      if (!res.ok) {
+      if (res.status >= 400) {
         console.error(`❌ [WEEKLY-STOCK-REPORT] Failed to fetch page ${page}: HTTP ${res.status}`);
         break;
       }
 
-      const json = await res.json();
+      const json = res.body || {};
       const items = json.data || [];
       allProducts.push(...items);
 

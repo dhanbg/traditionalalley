@@ -1,73 +1,25 @@
 import { NextResponse } from 'next/server';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-const getStrapiUrl = () => getStrapiInternalUrl();
-const STRAPI_TOKEN = STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN;
 
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
-    const queryString = searchParams.toString();
-    const apiUrl = `${getStrapiUrl()}/api/user-data${queryString ? `?${queryString}` : ''}`;
-
-    console.log('🔗 [PROXY] Fetching user-data from:', apiUrl);
-
-    const response = await fetch(apiUrl, {
-      headers: {
-        'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('❌ [PROXY] Strapi user-data error:', response.status, errorText);
-      return NextResponse.json({
-        error: 'Failed to fetch user-data',
-        details: errorText,
-        status: response.status
-      }, { status: response.status });
-    }
-
-    const data = await response.json();
-    return NextResponse.json(data);
+    const qs = searchParams.toString();
+    const res = await handleStrapiRequest('GET', `/api/user-data${qs ? `?${qs}` : ''}`);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
-    console.error('❌ [PROXY] Internal error fetching user-data:', error);
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', details: error?.message }, { status: 500 });
   }
 }
 
 export async function POST(request) {
   try {
     const body = await request.json();
-    const apiUrl = `${getStrapiUrl()}/api/user-data`;
-
-    console.log('🔗 [PROXY] Creating user-data in Strapi');
-
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${STRAPI_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('❌ [PROXY] Strapi user-data POST error:', response.status, errorText);
-      return NextResponse.json({
-        error: 'Failed to create user-data',
-        details: errorText,
-        status: response.status
-      }, { status: response.status });
-    }
-
-    const data = await response.json();
-    return NextResponse.json(data);
+    const res = await handleStrapiRequest('POST', '/api/user-data', body);
+    return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
-    console.error('❌ [PROXY] Internal error creating user-data:', error);
-    return NextResponse.json({ error: 'Internal server error', details: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error', details: error?.message }, { status: 500 });
   }
 }

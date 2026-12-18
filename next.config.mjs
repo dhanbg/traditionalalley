@@ -1,8 +1,43 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
   compress: true,
   poweredByHeader: false,
+  serverExternalPackages: ['pg', 'drizzle-orm'],
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        '@/lib/db/strapiCompat': false,
+        '@/lib/db/index': false,
+        '@/lib/db/schema': false,
+        '@/lib/db/r2': false,
+        '@/lib/db/coupons': false,
+        [path.resolve(__dirname, 'lib/db/strapiCompat')]: false,
+        [path.resolve(__dirname, 'lib/db/strapiCompat.ts')]: false,
+        [path.resolve(__dirname, 'lib/db/index')]: false,
+        [path.resolve(__dirname, 'lib/db/index.ts')]: false,
+        pg: false,
+        'drizzle-orm': false,
+      };
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        dns: false,
+        crypto: false,
+        'util/types': false,
+      };
+    }
+    return config;
+  },
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
   },

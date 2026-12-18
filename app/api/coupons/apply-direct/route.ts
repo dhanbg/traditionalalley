@@ -1,78 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
-import { getStrapiInternalUrl, STRAPI_API_TOKEN } from '@/utils/urls';
+import { applyCouponDirect, validateCouponDirect } from '@/lib/db/coupons';
 
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
-    
     if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: 'Authentication required' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
     const body = await request.json();
     const { code, orderAmount } = body;
-
     if (!code) {
-      return NextResponse.json(
-        { error: 'Coupon code is required' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Coupon code is required' }, { status: 400 });
     }
 
-    // First validate the coupon
-    const validateResponse = await fetch(`${getStrapiInternalUrl()}/api/coupons/validate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
-      },
-      body: JSON.stringify({ code, orderAmount, userId: session.user.id }),
+    const val = await validateCouponDirect({
+      code,
+      orderAmount: Number(orderAmount) || 0,
+      userId: session.user.id,
     });
-
-    const validateData = await validateResponse.json();
-
-    if (!validateResponse.ok || !validateData.valid) {
+    if (!val.ok || !val.body?.valid) {
       return NextResponse.json(
-        { error: validateData.error?.message || 'Invalid coupon code' },
-        { status: validateResponse.status }
+        { error: val.body?.error?.message || 'Invalid coupon code' },
+        { status: val.status }
       );
     }
 
-    // If validation successful, apply the coupon directly
-    const applyResponse = await fetch(`${getStrapiInternalUrl()}/api/coupons/apply`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${STRAPI_API_TOKEN}`,
-      },
-      body: JSON.stringify({ couponId: validateData.coupon.id, userId: session.user.id }),
+    const app = await applyCouponDirect({
+      couponId: val.body.coupon.documentId || val.body.coupon.id,
+      userId: session.user.id,
     });
-
-    const applyData = await applyResponse.json();
-
-    if (!applyResponse.ok) {
+    if (!app.ok) {
       return NextResponse.json(
-        { error: applyData.error?.message || 'Failed to apply coupon' },
-        { status: applyResponse.status }
+        { error: app.body?.error?.message || 'Failed to apply coupon' },
+        { status: app.status }
       );
     }
 
-    // Return success with both validation and application data
     return NextResponse.json({
       success: true,
-      coupon: validateData.coupon,
-      application: applyData,
-      message: 'Coupon validated and applied successfully'
+      coupon: val.body.coupon,
+      application: app.body,
+      message: 'Coupon validated and applied successfully',
     });
   } catch (error) {
     console.error('Error applying coupon directly:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
