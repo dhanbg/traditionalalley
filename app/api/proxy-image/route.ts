@@ -3,10 +3,35 @@ import { NextRequest, NextResponse } from "next/server";
 const ALLOWED_EXACT_HOSTS = new Set([
   "admin.traditionalalley.com.np",
   "admin-staging.traditionalalley.com.np",
+  "strapi-alley-production",
   "82.25.105.70",
   "localhost",
   "127.0.0.1",
 ]);
+
+const STRAPI_PUBLIC_HOSTS = new Set([
+  "admin.traditionalalley.com.np",
+  "admin-staging.traditionalalley.com.np",
+]);
+
+function buildFetchCandidates(parsed: URL): string[] {
+  const candidates: string[] = [];
+  const internalUrl = process.env.STRAPI_INTERNAL_URL;
+  if (
+    internalUrl &&
+    STRAPI_PUBLIC_HOSTS.has(parsed.hostname.toLowerCase()) &&
+    parsed.pathname.startsWith("/uploads/")
+  ) {
+    try {
+      const base = internalUrl.replace(/\/+$/, "");
+      candidates.push(`${base}${parsed.pathname}${parsed.search}`);
+    } catch {
+      // Ignore invalid internal URL and fall back to public URL
+    }
+  }
+  candidates.push(parsed.toString());
+  return candidates;
+}
 
 function isAllowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -40,13 +65,31 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Disallowed image host" }, { status: 403 });
   }
 
+  const candidates = buildFetchCandidates(parsed);
+  let lastError: unknown = null;
+  let response: Response | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(candidate, {
+        headers: {
+          "User-Agent": "TraditionalAlley-ImageProxy/1.0",
+        },
+        next: { revalidate: 86400 },
+      });
+      response = res;
+      if (res.ok || candidate === candidates[candidates.length - 1]) {
+        break;
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
   try {
-    const response = await fetch(parsed.toString(), {
-      headers: {
-        "User-Agent": "TraditionalAlley-ImageProxy/1.0",
-      },
-      next: { revalidate: 86400 },
-    });
+    if (!response) {
+      throw lastError || new Error("Failed to reach upstream image host");
+    }
 
     if (!response.ok) {
       return NextResponse.json(
