@@ -319,9 +319,6 @@ export default function Footer1({
                           <span className="ta-payment-chip ta-payment-chip--khalti">Khalti</span>
                         </li>
                         <li>
-                          <span className="ta-payment-chip ta-payment-chip--esewa">eSewa</span>
-                        </li>
-                        <li>
                           <span className="ta-payment-chip ta-payment-chip--bank">Nepal Banks</span>
                         </li>
                       </ul>

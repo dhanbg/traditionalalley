@@ -37,7 +37,7 @@ const jsonLdGlobal = {
       "email": "contact@traditionalalley.com.np",
       "priceRange": "$$",
       "currenciesAccepted": "NPR, USD",
-      "paymentAccepted": "Cash, Credit Card, Debit Card, eSewa, Khalti, Bank Transfer, Visa, MasterCard",
+      "paymentAccepted": "Cash, Credit Card, Debit Card, Khalti, Bank Transfer, Visa, MasterCard",
       "hasMap": "https://www.google.com/maps?cid=3047248882064954290",
       "openingHoursSpecification": [
         {

@@ -26,7 +26,7 @@ const FAQ_ITEMS = [
     id: "footer-accordion-4",
     question: "What payment methods do you accept?",
     answer:
-      "We accept Visa and Mastercard for international customers. In Nepal, we support Khalti, eSewa, ConnectIPS, and major local banks as well as Cash on Delivery.",
+      "We accept Visa and Mastercard for international customers. In Nepal, we support Khalti, ConnectIPS, and major local banks as well as Cash on Delivery.",
   },
   {
     id: "footer-accordion-5",
