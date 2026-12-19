@@ -103,7 +103,11 @@ export async function deleteFileFromR2AndDb(fileId: number) {
   if (row.provider === "aws-s3" && row.hash && row.ext) {
     try {
       const { s3, bucket } = getR2Client();
-      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: `${row.hash}${row.ext}` }));
+      const folderPrefix =
+        row.folderPath && row.folderPath !== "/"
+          ? `${row.folderPath.replace(/^\/+|\/+$/g, "")}/`
+          : "";
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: `${folderPrefix}${row.hash}${row.ext}` }));
     } catch (e) {
       console.warn("R2 delete warning:", (e as Error)?.message);
     }

@@ -21,12 +21,14 @@ export function getPool(): Pool {
     const disableSsl =
       process.env.DATABASE_SSL === "false" || connectionString.includes("sslmode=disable");
 
+    const isServerless = Boolean(process.env.VERCEL);
     globalForDb.__taPgPool = new Pool({
       connectionString,
       ssl: disableSsl ? false : { rejectUnauthorized: true },
-      max: Number(process.env.DATABASE_POOL_MAX || 10),
-      idleTimeoutMillis: 30_000,
+      max: Number(process.env.DATABASE_POOL_MAX || (isServerless ? 2 : 10)),
+      idleTimeoutMillis: isServerless ? 10_000 : 30_000,
       connectionTimeoutMillis: 15_000,
+      ...(isServerless ? { allowExitOnIdle: true } : {}),
     });
   }
   return globalForDb.__taPgPool;
