@@ -94,7 +94,11 @@ export async function signIn(provider, options = {}) {
     return { error: null, ok: true, status: 200, migrated: Boolean(json?.migrated) };
   }
 
-  const callbackURL = options?.callbackUrl || "/";
+  const rawCb = options?.callbackUrl || "/";
+  const callbackURL =
+    typeof window !== "undefined" && rawCb.startsWith("/")
+      ? `${window.location.origin}${rawCb}`
+      : rawCb;
   const result = await neonAuthClient.signIn.social({
     provider,
     callbackURL,
