@@ -58,21 +58,21 @@ function stripHtml(input: any): string {
  * Resolves a full absolute HTTPS URL for product images
  */
 function resolveFullImageUrl(imgObj: any): string {
-  if (!imgObj) return 'https://www.traditionalalley.com.np/logo.png';
+  if (!imgObj) return 'https://traditionalalley.com.np/logo.png';
   
   // If string
   if (typeof imgObj === 'string') {
     if (imgObj.startsWith('http')) return imgObj;
     if (imgObj.startsWith('/uploads/')) return `${API_URL}${imgObj}`;
-    return `https://www.traditionalalley.com.np${imgObj.startsWith('/') ? '' : '/'}${imgObj}`;
+    return `https://traditionalalley.com.np${imgObj.startsWith('/') ? '' : '/'}${imgObj}`;
   }
 
   // Handle Strapi format objects
   const target = Array.isArray(imgObj) ? imgObj[0] : imgObj;
-  if (!target) return 'https://www.traditionalalley.com.np/logo.png';
+  if (!target) return 'https://traditionalalley.com.np/logo.png';
   
   const rawUrl = target.formats?.large?.url || target.formats?.medium?.url || target.url;
-  if (!rawUrl) return 'https://www.traditionalalley.com.np/logo.png';
+  if (!rawUrl) return 'https://traditionalalley.com.np/logo.png';
 
   if (rawUrl.startsWith('http')) return rawUrl;
   return `${API_URL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
@@ -103,7 +103,7 @@ export async function GET(request: Request) {
       const mainId = p.documentId || String(p.id);
       const title = p.title || 'Traditional Alley Product';
       const desc = stripHtml(p.description);
-      const link = `https://www.traditionalalley.com.np/product-detail/${mainId}`;
+      const link = `https://traditionalalley.com.np/product-detail/${mainId}`;
       const imageUrl = resolveFullImageUrl(p.imgSrc);
       const price = parseFloat(p.price) || 0;
       const oldPrice = p.oldPrice ? parseFloat(p.oldPrice) : null;
@@ -240,7 +240,7 @@ export async function GET(request: Request) {
 <rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
   <channel>
     <title>Traditional Alley Products</title>
-    <link>https://www.traditionalalley.com.np</link>
+    <link>https://traditionalalley.com.np</link>
     <description>Authentic Nepali Fashion &amp; Traditional Clothing Catalog</description>
 ${xmlItems}
   </channel>

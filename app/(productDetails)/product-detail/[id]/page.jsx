@@ -1,18 +1,12 @@
 import Footer1 from "@/components/footers/Footer1";
 import Header1 from "@/components/headers/Header1";
 import Topbar6 from "@/components/headers/Topbar6";
-import Breadcumb from "@/components/productDetails/Breadcumb";
-import dynamic from "next/dynamic";
-
-const Descriptions1 = dynamic(() => import("@/components/productDetails/descriptions/Descriptions1"));
-const RelatedProducts = dynamic(() => import("@/components/productDetails/RelatedProducts"));
-
-import Details1 from "@/components/productDetails/details/Details1";
+import HomePage from "@/app/HomePage";
+import OpenProductSheetOnMount from "@/components/productDetails/OpenProductSheetOnMount";
 import { fetchDataFromApi } from "@/utils/api";
-import { fetchProductsWithVariantsByCategory, fetchProductsWithVariantsByCollection, calculateDiscountedPricing } from "@/utils/productVariantUtils";
+import { calculateDiscountedPricing } from "@/utils/productVariantUtils";
 import { API_URL, PRODUCT_REVIEWS_API } from "@/utils/urls";
-import { calculateInStock } from "@/utils/stockUtils";
-import React, { Suspense, cache } from "react";
+import React, { cache } from "react";
 import Link from "next/link";
 
 export const revalidate = 60; // Cache product details for 60 seconds (ISR)
@@ -131,18 +125,15 @@ export async function generateMetadata({ params }) {
 export default async function page({ params }) {
   const { id } = await params;
   
-  // Fetch product by documentId with variants (deduplicated with generateMetadata fetch via React cache)
+  // Fetch product by documentId (deduplicated with generateMetadata fetch via React cache)
   const response = await getProductByDocumentId(id);
   let product = null;
-  let variants = [];
   
   if (response.data && response.data.length > 0) {
     const rawProduct = response.data[0];
     
     // Transform API response to match the expected format
     product = transformProduct(rawProduct);
-    
-    // Check product availability
     
     // Block access to inactive products (isActive: false)
     if (product.isActive === false) {
@@ -174,60 +165,6 @@ export default async function page({ params }) {
           <Footer1 />
         </>
       );
-    }
-    
-    // Fetch variants for this product
-    try {
-      const variantsResponse = await fetchDataFromApi(`/api/product-variants?filters[product][documentId][$eq]=${id}&populate=*`);
-      if (variantsResponse.data && variantsResponse.data.length > 0) {
-        variants = variantsResponse.data.map(transformVariant);
-      }
-      
-      // Always add the current product as the first variant (main color)
-      const currentProductVariant = {
-        id: `current-${id}`,
-        title: product.title, // Add title directly to the variant for easy access
-        color: product.color, // Use the main product's color field
-        imgSrc: product.imgSrc,
-        imgHover: product.imgHover,
-        gallery: product.gallery,
-        isDefault: true,
-        isActive: product.isActive,
-        quantity: product.quantity,
-        size_stocks: product.size_stocks, // Include size_stocks from main product
-        isCurrentProduct: true,
-        product: {
-          documentId: id,
-          title: product.title,
-          price: product.price
-        }
-      };
-      
-      // Add current product variant at the beginning
-      variants.unshift(currentProductVariant);
-      
-    } catch (error) {
-      // Silently handle variants not found - this is expected for products without variants
-    }
-    
-    // Also check for products with the same productGroup (for existing setup)
-    if (!variants.length && product.productGroup) {
-      try {
-        const groupResponse = await fetchDataFromApi(`/api/products?filters[productGroup][$eq]=${product.productGroup}&populate=*`);
-        if (groupResponse.data && groupResponse.data.length > 1) {
-          variants = groupResponse.data.map(p => transformProductAsVariant(p));
-        }
-      } catch (error) {
-        // Silently handle product group not found
-      }
-    }
-    
-    // If we have variants, find and mark the current product as active
-    if (variants.length > 0) {
-      const currentVariantIndex = variants.findIndex(v => v.product?.documentId === id);
-      if (currentVariantIndex !== -1) {
-        variants[currentVariantIndex].isCurrentProduct = true;
-      }
     }
   }
   
@@ -419,24 +356,38 @@ export default async function page({ params }) {
     ],
   };
 
-  // Pre-fetch related products on the server for static rendering and zero client API calls
-  let initialRelatedProducts = [];
-  try {
-    const collectionSlug = product?.collection?.slug;
-    if (collectionSlug) {
-      const relatedRes = await fetchProductsWithVariantsByCollection(collectionSlug);
-      initialRelatedProducts = (relatedRes || [])
-        .filter(item => item.id !== product.id && item.parentProductId !== product.id && item.isActive !== false)
-        .slice(0, 8);
-    } else if (product?.category?.title) {
-      const relatedRes = await fetchProductsWithVariantsByCategory(product.category.title, 10);
-      initialRelatedProducts = (relatedRes || [])
-        .filter(item => item.id !== product.id && item.parentProductId !== product.id && item.isActive !== false)
-        .slice(0, 8);
-    }
-  } catch (e) {
-    // Silently handle related products failure - page continues to render cleanly
-  }
+  // Render the storefront homepage behind the auto-opened ProductSheet popup (no separate
+  // product detail page). Client sections (BannerCountdown, NewArrivalsHero5174) self-fetch
+  // in the background so all product-link pages stay fast and lightweight at build/ISR time.
+  const sheetProduct = {
+    id: product.documentId || product.id,
+    documentId: product.documentId || product.id,
+    title: product.title,
+    price: product.price,
+    oldPrice: product.oldPrice,
+    isOnSale: product.isOnSale,
+    discountPercentage: product.discountPercentage,
+    salePercentage: product.salePercentage,
+    imgSrc: product.imgSrc,
+    imgHover: product.imgHover,
+    gallery: product.gallery,
+    color: product.color,
+    colors: product.colors,
+    sizes: product.sizes,
+    size_stocks: product.size_stocks,
+    quantity: product.quantity,
+    description: product.description,
+    product_code: product.product_code || null,
+    collection:
+      product.collection?.name ||
+      product.collection?.title ||
+      (typeof product.collection === "string" ? product.collection : null),
+    category:
+      product.collection?.category?.title ||
+      product.category?.title ||
+      (typeof product.category === "string" ? product.category : null),
+    isActive: product.isActive,
+  };
 
   return (
     <>
@@ -448,17 +399,8 @@ export default async function page({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <Topbar6 bgColor="bg-main" />
-      <Header1 />
-      <Breadcumb product={product} />
-      {product && (
-        <Suspense fallback={<div className="container py-5 text-center">Loading product details...</div>}>
-          <Details1 product={product} variants={variants} />
-        </Suspense>
-      )}
-      <Descriptions1 product={product} />
-      <RelatedProducts product={product} initialRelatedProducts={initialRelatedProducts} />
-      <Footer1 hasPaddingBottom />
+      <HomePage skipIntro />
+      <OpenProductSheetOnMount product={sheetProduct} />
     </>
   );
 }

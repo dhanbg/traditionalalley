@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  Link2,
 } from "lucide-react";
 import {
   adminFetch,
@@ -95,6 +96,22 @@ export default function AdminProductsPage() {
   const flash = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3200);
+  };
+
+  const copyShareLink = async (productDocId, variantDocId = null) => {
+    const base =
+      typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://traditionalalley.com.np";
+    const url = variantDocId
+      ? `${base}/product-detail/${productDocId}?variant=${encodeURIComponent(variantDocId)}`
+      : `${base}/product-detail/${productDocId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      flash(variantDocId ? "Copied variant link" : "Copied product link");
+    } catch {
+      flash(url);
+    }
   };
 
   const loadAll = useCallback(async () => {
@@ -496,6 +513,15 @@ export default function AdminProductsPage() {
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
+                          onClick={() => copyShareLink(p.documentId)}
+                          className="p-2 rounded-lg text-gray-600 hover:bg-gray-200"
+                          title="Copy share link (Instagram Story / Meta)"
+                          aria-label="Copy product link"
+                        >
+                          <Link2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openEdit(p)}
                           className="p-2 rounded-lg text-gray-600 hover:bg-gray-200"
                           aria-label="Edit product"
@@ -728,6 +754,15 @@ export default function AdminProductsPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => copyShareLink(editing.documentId, v.documentId)}
+                              className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-700"
+                              title="Copy variant link (Instagram Story / Meta)"
+                              aria-label="Copy variant link"
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditVariant(v, editing.documentId)}

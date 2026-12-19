@@ -1659,12 +1659,19 @@ button.ta-search-row:hover {
   }
 }
 
-button.ta-product-sheet-close,
-.ta-product-sheet-close {
+.ta-product-sheet-actions {
   position: absolute;
   top: 14px;
   right: 14px;
   z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button.ta-product-sheet-close,
+.ta-product-sheet-close {
+  position: relative;
   width: 38px;
   height: 38px;
   padding: 0 !important;
@@ -1678,6 +1685,24 @@ button.ta-product-sheet-close,
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+button.ta-product-sheet-copy.is-copied,
+.ta-product-sheet-copy.is-copied {
+  width: auto;
+  padding: 0 12px !important;
+  gap: 5px;
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.ta-product-sheet-copy-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .ta-product-sheet-close svg,

@@ -117,7 +117,8 @@ export default function Home({
     initialTopPicks = [],
     initialTopPicksMeta = null,
     initialInstagramPosts = [],
-    isMobileInitial = false
+    isMobileInitial = false,
+    skipIntro = false
 }) {
     return (
         <>
@@ -126,8 +127,8 @@ export default function Home({
                 <PaymentMessageHandler />
             </Suspense>
 
-            {/* Intro Curtain while GLBs preload */}
-            <IntroCurtain />
+            {/* Intro Curtain while GLBs preload (skipped when opening a direct product link popup) */}
+            {!skipIntro && <IntroCurtain />}
 
             {/* Header */}
             <Header1 transparentOverHero />

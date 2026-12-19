@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { X, ChevronLeft, ChevronRight, ChevronDown, ShoppingBag, Check, Sparkles, ShieldCheck, Truck, RefreshCw } from "lucide-react";
+import { X, Link2, ChevronLeft, ChevronRight, ChevronDown, ShoppingBag, Check, Sparkles, ShieldCheck, Truck, RefreshCw } from "lucide-react";
 import { useAppSheetStore } from "@/store/useAppSheetStore";
 import { useContextElement } from "@/context/Context";
 import { fetchDataFromApi } from "@/utils/api";
@@ -297,7 +297,11 @@ export default function ProductSheet() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [openDescSection, setOpenDescSection] = useState(null);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const trackedViewIdRef = useRef(null);
+  const prevUrlRef = useRef(null);
+  const wasOpenRef = useRef(false);
+  const copyTimerRef = useRef(null);
   const touchStartXRef = useRef(0);
 
   useEffect(() => {
@@ -462,10 +466,132 @@ export default function ProductSheet() {
     return product || fullProduct || null;
   }, [variantOptions, selectedOptionIdx, fullProduct, product]);
 
+  const requestedVariantId =
+    product?.variantId ||
+    (product?.itemType === "variant" ? product?.documentId : null) ||
+    product?.preferredVariantId ||
+    null;
+
+  const hasPendingInitialSelection = Boolean(
+    requestedVariantId ||
+      product?.preferredVariantTitle ||
+      (typeof initialColorIndex === "number" && initialColorIndex > 0)
+  );
+  const awaitingInitialVariant =
+    loadingDetails && hasPendingInitialSelection && variantOptions.length === 0;
+
+  const sheetMainId =
+    fullProduct?.parentProductId ||
+    fullProduct?.product?.documentId ||
+    (fullProduct?.isCurrentProduct ? fullProduct.documentId : null) ||
+    getMainProductId(product);
+
+  const isNonMainVariantActive = Boolean(
+    activeOption &&
+      !activeOption.isCurrentProduct &&
+      (activeOption.variantId ||
+        (activeOption.documentId && sheetMainId && activeOption.documentId !== sheetMainId))
+  );
+
+  const activeVariantId = isNonMainVariantActive
+    ? activeOption.variantId || activeOption.documentId || null
+    : null;
+
+  const targetProductPath = sheetMainId
+    ? activeVariantId
+      ? `/product-detail/${sheetMainId}?variant=${encodeURIComponent(activeVariantId)}`
+      : `/product-detail/${sheetMainId}`
+    : null;
+
+  // Keep browser address bar synced to /product-detail/<id>[?variant=<vid>] with zero navigation
+  // (no NextTopLoader flash), and restore the prior page URL when the sheet closes.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (open) {
+      if (!wasOpenRef.current) {
+        const current = window.location.pathname + window.location.search;
+        prevUrlRef.current = window.location.pathname.startsWith("/product-detail/")
+          ? "/"
+          : current;
+        wasOpenRef.current = true;
+        setCopiedLink(false);
+      }
+
+      if (!awaitingInitialVariant && targetProductPath) {
+        const current = window.location.pathname + window.location.search;
+        if (current !== targetProductPath) {
+          window.history.replaceState(window.history.state, "", targetProductPath);
+        }
+      }
+      return;
+    }
+
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const restoreUrl = prevUrlRef.current;
+      prevUrlRef.current = null;
+      setCopiedLink(false);
+      if (restoreUrl) {
+        const current = window.location.pathname + window.location.search;
+        if (current !== restoreUrl) {
+          window.history.replaceState(window.history.state, "", restoreUrl);
+        }
+      }
+    }
+  }, [open, awaitingInitialVariant, targetProductPath]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyProductLink = async () => {
+    if (typeof window === "undefined") return;
+    const shareUrl = targetProductPath
+      ? `${window.location.origin}${targetProductPath}`
+      : window.location.href;
+    let copied = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedLink(true);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
+
   // Meta Pixel ViewContent + GA4 view_item (preserves Details1.jsx tracking inside single-page sheet)
   useEffect(() => {
-    if (!open || !activeOption) return;
-    const currentId = activeOption.documentId || activeOption.id;
+    if (!open || !activeOption || awaitingInitialVariant) return;
+    const currentId =
+      !activeOption.isCurrentProduct && activeOption.variantId
+        ? activeOption.variantId
+        : activeOption.documentId || activeOption.id;
     if (!currentId || trackedViewIdRef.current === currentId) return;
 
     const priceVal = parseFloat(activeOption.price) || 0;
@@ -500,7 +626,7 @@ export default function ProductSheet() {
       }
     }
     trackedViewIdRef.current = currentId;
-  }, [open, activeOption, fullProduct?.title, userCurrency]);
+  }, [open, activeOption, awaitingInitialVariant, fullProduct?.title, userCurrency]);
 
   const galleryImages = useMemo(() => {
     if (!activeOption) return [DEFAULT_IMG];
@@ -650,14 +776,26 @@ export default function ProductSheet() {
               <div className="ta-sheet-drag-handle" />
             </div>
 
-            <button
-              type="button"
-              onClick={closeProductSheet}
-              aria-label="Close product details"
-              className="ta-product-sheet-close"
-            >
-              <X size={18} />
-            </button>
+            <div className="ta-product-sheet-actions">
+              <button
+                type="button"
+                onClick={handleCopyProductLink}
+                aria-label={copiedLink ? "Link copied" : "Copy product link"}
+                title={copiedLink ? "Copied!" : "Copy link for Instagram Story / share"}
+                className={`ta-product-sheet-close ta-product-sheet-copy ${copiedLink ? "is-copied" : ""}`}
+              >
+                {copiedLink ? <Check size={16} /> : <Link2 size={16} />}
+                {copiedLink && <span className="ta-product-sheet-copy-label">Copied</span>}
+              </button>
+              <button
+                type="button"
+                onClick={closeProductSheet}
+                aria-label="Close product details"
+                className="ta-product-sheet-close"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
             <div className="ta-product-sheet-scroll">
               <div className="ta-product-sheet-grid">
