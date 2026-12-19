@@ -14,6 +14,16 @@ import { calculateInStock } from "@/utils/stockUtils";
 
 const DEFAULT_IMG = "/logo.png";
 
+function cleanColorLabel(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .trim()
+    .replace(/\.(jpe?g|png|webp|gif|avif|svg)$/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function normalizeDescription(input) {
   if (!input) return "";
   if (typeof input === "string") return input;
@@ -238,11 +248,12 @@ function buildOptionFromRawVariant(rawVariant, mainProduct) {
     mainProduct?.oldPrice || rawVariant.oldPrice
   );
   const colorName =
-    rawVariant.color?.alternativeText ||
-    rawVariant.color?.name ||
-    rawVariant.design ||
-    rawVariant.title ||
-    "Variant";
+    cleanColorLabel(
+      rawVariant.color?.alternativeText ||
+        rawVariant.color?.name ||
+        rawVariant.design ||
+        rawVariant.title
+    ) || "Variant";
 
   return {
     id: rawVariant.id || rawVariant.documentId,
@@ -365,14 +376,15 @@ export default function ProductSheet() {
           gallery: mainGallery,
           isCurrentProduct: true,
           colorName:
-            rawMain.color?.alternativeText ||
-            rawMain.color?.name ||
-            (Array.isArray(rawMain.colors) && rawMain.colors[0]
-              ? typeof rawMain.colors[0] === "string"
-                ? rawMain.colors[0]
-                : rawMain.colors[0].name
-              : null) ||
-            "Classic",
+            cleanColorLabel(
+              rawMain.color?.alternativeText ||
+                rawMain.color?.name ||
+                (Array.isArray(rawMain.colors) && rawMain.colors[0]
+                  ? typeof rawMain.colors[0] === "string"
+                    ? rawMain.colors[0]
+                    : rawMain.colors[0].name
+                  : null)
+            ) || "Classic",
           colorSwatchUrl: getBestImageUrl(rawMain.color, "thumbnail") || null,
         };
 
@@ -682,6 +694,7 @@ export default function ProductSheet() {
                         width: "100%",
                         height: "100%",
                         objectFit: galleryImages[activeImgIdx] === DEFAULT_IMG ? "contain" : "cover",
+                        objectPosition: galleryImages[activeImgIdx] === DEFAULT_IMG ? "center" : "center top",
                         padding: galleryImages[activeImgIdx] === DEFAULT_IMG ? "32px" : 0,
                         display: "block",
                       }}
@@ -822,7 +835,7 @@ export default function ProductSheet() {
                       >
                         Edition / Color:{" "}
                         <span style={{ color: "#14110f" }}>
-                          {activeOption.colorName || activeOption.design || activeOption.title}
+                          {cleanColorLabel(activeOption.colorName || activeOption.design || activeOption.title)}
                         </span>
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
@@ -861,7 +874,7 @@ export default function ProductSheet() {
                                   }}
                                 />
                               )}
-                              <span>{opt.colorName || `Option ${idx + 1}`}</span>
+                              <span>{cleanColorLabel(opt.colorName) || `Option ${idx + 1}`}</span>
                             </button>
                           );
                         })}

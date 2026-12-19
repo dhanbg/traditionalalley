@@ -1770,8 +1770,8 @@ button.ta-qty-btn {
 .ta-product-sheet-gallery {
   position: relative;
   background: #f3efe7;
-  aspect-ratio: 3 / 4;
-  max-height: 440px;
+  aspect-ratio: 4 / 5;
+  max-height: 480px;
   width: 100%;
   overflow: hidden;
 }

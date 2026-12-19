@@ -169,17 +169,18 @@ const EnhancedWhatsApp = () => {
 
       {/* Enhanced WhatsApp Floating Button */}
       <div
+        className="ta-whatsapp-fab"
         onClick={handleWhatsAppClick}
         style={{
           position: 'fixed',
-          bottom: '24px',
-          right: '24px',
+          bottom: '20px',
+          right: '20px',
           zIndex: 10000,
           borderRadius: '50%',
           backgroundColor: 'white',
           boxShadow: '0 4px 20px rgba(37, 211, 102, 0.4)',
-          width: '60px',
-          height: '60px',
+          width: '54px',
+          height: '54px',
           cursor: 'pointer',
           transition: 'all 0.3s ease',
           transform: isAnimating ? 'scale(1.1) rotate(10deg)' : 'scale(1)',
@@ -190,21 +191,22 @@ const EnhancedWhatsApp = () => {
           padding: '8px'
         }}
         onMouseEnter={(e) => {
-          e.target.style.transform = 'scale(1.1)';
-          e.target.style.boxShadow = '0 6px 25px rgba(37, 211, 102, 0.6)';
+          e.currentTarget.style.transform = 'scale(1.1)';
+          e.currentTarget.style.boxShadow = '0 6px 25px rgba(37, 211, 102, 0.6)';
         }}
         onMouseLeave={(e) => {
-          e.target.style.transform = isAnimating ? 'scale(1.1) rotate(10deg)' : 'scale(1)';
-          e.target.style.boxShadow = '0 4px 20px rgba(37, 211, 102, 0.4)';
+          e.currentTarget.style.transform = isAnimating ? 'scale(1.1) rotate(10deg)' : 'scale(1)';
+          e.currentTarget.style.boxShadow = '0 4px 20px rgba(37, 211, 102, 0.4)';
         }}
         aria-label="Chat with us on WhatsApp"
       >
         <img
+          className="ta-whatsapp-fab-icon"
           src="/whatsapp.svg"
           alt="WhatsApp"
           style={{
-            width: '44px',
-            height: '44px',
+            width: '38px',
+            height: '38px',
             objectFit: 'contain'
           }}
         />
@@ -246,11 +248,22 @@ const EnhancedWhatsApp = () => {
           }
         }
 
-        @media (max-width: 480px) {
+        @media (max-width: 767px) {
+          .ta-whatsapp-fab {
+            right: 14px !important;
+            bottom: 174px !important;
+            width: 46px !important;
+            height: 46px !important;
+            padding: 6px !important;
+          }
+          .ta-whatsapp-fab-icon {
+            width: 32px !important;
+            height: 32px !important;
+          }
           .whatsapp-temp-message {
-            right: 16px !important;
-            bottom: 90px !important;
-            maxWidth: 250px !important;
+            right: 14px !important;
+            bottom: 230px !important;
+            max-width: 250px !important;
           }
         }
       `}</style>

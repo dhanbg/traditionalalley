@@ -61,9 +61,9 @@ export default function SizeGuideModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   // Image for size chart (Women)
-  const sizeChartImageUrl = "https://admin.traditionalalley.com.np/uploads/inverted_triangle_60c890dd3e.jpg";
+  const sizeChartImageUrl = "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/inverted_triangle_60c890dd3e.jpg";
   // Image for size chart (Men)
-  const sizeChartImageUrlMen = "https://admin.traditionalalley.com.np/uploads/Chat_GPT_Image_Nov_14_2025_10_15_22_PM_4553010230.jpg";
+  const sizeChartImageUrlMen = "https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/Chat_GPT_Image_Nov_14_2025_10_15_22_PM_4553010230.jpg";
 
   return (
     <>

@@ -317,7 +317,7 @@ export async function sendInvoiceEmail(
           <p>📄 Please find your <strong>invoice attached</strong> for reference.</p>
           <p style="margin-top: 30px;">Best wishes,<br>Traditional Alley</p>
           <div style="margin-top: 30px; text-align: left;">
-            <img src="https://admin.traditionalalley.com.np/uploads/talogo_2a1971baf9.png" alt="Traditional Alley Logo" style="width: 80px; height: 80px;">
+            <img src="https://pub-981d3734e71641a38f5b88f620aefb35.r2.dev/talogo_2a1971baf9.png" alt="Traditional Alley Logo" style="width: 80px; height: 80px;">
           </div>
         </div>
       `,
@@ -1158,4 +1158,4 @@ export default {
   sendStockAlertEmail,
   checkAndSendPostPurchaseStockAlert,
   sendWeeklyStockReportEmail
-};
+};
