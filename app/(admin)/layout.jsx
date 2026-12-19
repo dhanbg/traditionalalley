@@ -193,6 +193,19 @@ const AdminSidebar = ({ isMobileMenuOpen, setIsMobileMenuOpen, canAccessDailyRep
         {/* Footer */}
         <div className="p-3 sm:p-4 border-t border-gray-200 bg-gray-50/80 pb-16 lg:pb-4">
           <Link
+            href="/admin"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="flex items-center justify-between p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-900 hover:bg-red-100 transition-colors shadow-xs mb-2"
+          >
+            <span className="flex items-center space-x-2">
+              <span>🗂️</span>
+              <span>Store CMS (/admin)</span>
+            </span>
+            <svg className="w-3.5 h-3.5 text-red-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+          <Link
             href="/"
             target="_blank"
             className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-gray-200 text-xs font-medium text-gray-700 hover:text-red-700 hover:border-red-200 transition-colors shadow-xs mb-2.5"
