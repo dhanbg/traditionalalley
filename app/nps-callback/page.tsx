@@ -1,6 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { useEffect, Suspense, useState, useRef } from "react";
 import { fetchDataFromApi, updateUserBagWithPayment, updateProductStock, updateData, deleteData } from "@/utils/api";
 import { processPostPaymentStockAndCart } from "@/utils/postPaymentProcessing";

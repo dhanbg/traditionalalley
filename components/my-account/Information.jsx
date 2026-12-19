@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 
 export default function Information() {
   const [passwordType, setPasswordType] = useState("password");

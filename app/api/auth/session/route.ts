@@ -1,27 +1,27 @@
 import { cookies } from "next/headers";
-import { auth } from "@/auth";
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { NEON_AUTH_COOKIE_PREFIX } from "@/lib/neonAuth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     const cookieStore = await cookies();
-    const hasSessionCookie =
-      cookieStore.has("authjs.session-token") ||
-      cookieStore.has("__Secure-authjs.session-token") ||
-      cookieStore.has("next-auth.session-token") ||
-      cookieStore.has("__Secure-next-auth.session-token");
+    const hasSessionCookie = cookieStore
+      .getAll()
+      .some((c) => c.name.startsWith(NEON_AUTH_COOKIE_PREFIX));
 
-    // Fast-path: If visitor has no session cookie, return null immediately without invoking Auth.js internals
     if (!hasSessionCookie) {
       return NextResponse.json(null, {
-        headers: {
-          'Cache-Control': 'no-store, max-age=0',
-        },
+        headers: { "Cache-Control": "no-store, max-age=0" },
       });
     }
 
     const session = await auth();
-    return NextResponse.json(session);
+    return NextResponse.json(session, {
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    });
   } catch (error) {
     console.error("Session API error:", error);
     return NextResponse.json(null, { status: 500 });

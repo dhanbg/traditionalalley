@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut, signIn } from "next-auth/react";
+import { useSession, signOut, signIn } from "@/lib/auth/react-compat";
 import { fetchCollectionsCached } from "@/utils/api";
 import { defaultNavigationCollections } from "@/data/defaultCollections";
 import SafeEmail from "@/components/common/SafeEmail";

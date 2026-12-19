@@ -6,7 +6,7 @@
 import { useCart as useReduxCart } from "@/hooks/useCart";
 import { useWishlist as useReduxWishlist } from "@/hooks/useWishlist";
 import { useCurrency as useReduxCurrency } from "@/hooks/useCurrency";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { useState, useEffect, useMemo } from "react";
 
 

@@ -4,7 +4,7 @@ import '../../../globals.css';
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession } from "@/lib/auth/react-compat";
 import { toPng } from 'html-to-image';
 import { REPORT_FONTS_EMBED_CSS } from './reportFonts';
 

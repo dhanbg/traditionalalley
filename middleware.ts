@@ -1,66 +1,82 @@
-import { NextResponse } from "next/server"
-import NextAuth from "next-auth"
-import authConfig from "./auth.config"
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  getNeonAuthBaseUrl,
+  isAdminEmail,
+  NEON_AUTH_COOKIE_PREFIX,
+} from "@/lib/neonAuthShared";
 
-const { auth } = NextAuth(authConfig)
+function extractNeonCookieHeader(cookieHeader: string | null): string {
+  if (!cookieHeader) return "";
+  return cookieHeader
+    .split(";")
+    .map((p) => p.trim())
+    .filter((p) => p.startsWith(NEON_AUTH_COOKIE_PREFIX))
+    .join("; ");
+}
 
-export default auth((req) => {
-  const { nextUrl } = req
-  const isLoggedIn = !!req.auth
+async function getEdgeSession(request: NextRequest) {
+  const cookieStr = extractNeonCookieHeader(request.headers.get("cookie"));
+  if (!cookieStr) return null;
 
-  // Skip middleware for NPS webhook (both old and new paths)
-  if (nextUrl.pathname === '/api/nps-webhook' || nextUrl.pathname === '/api/webhooks/nps') {
-    return NextResponse.next()
+  try {
+    const res = await fetch(`${getNeonAuthBaseUrl()}/get-session`, {
+      method: "GET",
+      headers: {
+        cookie: cookieStr,
+        accept: "application/json",
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    if (!json?.user?.email) return null;
+    return json;
+  } catch {
+    return null;
+  }
+}
+
+export default async function middleware(request: NextRequest) {
+  const { nextUrl } = request;
+
+  // Skip middleware for NPS webhooks
+  if (nextUrl.pathname === "/api/nps-webhook" || nextUrl.pathname === "/api/webhooks/nps") {
+    return NextResponse.next();
   }
 
-  // Protected routes that require authentication
-  const protectedRoutes = ["/order", "/forum", "/wish-list", "/my-account"]
-  const isProtectedRoute = protectedRoutes.some(route =>
+  const protectedRoutes = ["/order", "/forum", "/wish-list", "/my-account"];
+  const isProtectedRoute = protectedRoutes.some((route) =>
     nextUrl.pathname.startsWith(route)
-  )
+  );
 
-  // Admin routes
-  const adminRoutes = ["/dashboard", "/admin"]
-  const isAdminRoute = adminRoutes.some(route =>
+  const adminRoutes = ["/dashboard", "/admin"];
+  const isAdminRoute = adminRoutes.some((route) =>
     nextUrl.pathname.startsWith(route)
-  )
+  );
 
-  // Redirect to login if trying to access protected route without auth
-  if (isProtectedRoute && !isLoggedIn) {
-    return NextResponse.redirect(new URL("/login", nextUrl))
+  if (!isProtectedRoute && !isAdminRoute) {
+    return NextResponse.next();
   }
 
-  // Check admin access
+  const session = await getEdgeSession(request);
+  const isLoggedIn = Boolean(session?.user?.email);
+
+  if (!isLoggedIn) {
+    return NextResponse.redirect(new URL("/login", nextUrl));
+  }
+
   if (isAdminRoute) {
-    if (!isLoggedIn) {
-      console.log("🚫 Admin route access denied: User not logged in")
-      return NextResponse.redirect(new URL("/login", nextUrl))
+    const userEmail = String(session.user.email || "").trim().toLowerCase();
+    const userRole = session.user.role;
+    const isAdmin = userRole === "admin" || isAdminEmail(userEmail);
+
+    if (!isAdmin) {
+      return NextResponse.redirect(new URL("/", nextUrl));
     }
-
-    // Check if user has admin role
-    const userRole = req.auth?.user?.role
-    const userEmail = req.auth?.user?.email
-    console.log("🔍 Admin route check:", { userEmail, userRole, path: nextUrl.pathname })
-
-    if (userRole !== "admin") {
-      console.log("⛔ Admin access denied for:", userEmail, "- Role:", userRole)
-      return NextResponse.redirect(new URL("/", nextUrl))
-    }
-
-    // Daily Report access: Authorized administrators can access
-    if (nextUrl.pathname.startsWith("/dashboard/daily-report")) {
-      const normalizedEmail = (userEmail || "").trim().toLowerCase()
-      if (normalizedEmail !== "gurungvaaiii@gmail.com" && normalizedEmail !== "traditionalley2050@gmail.com" && userRole !== "admin") {
-        console.log("⛔ Daily report access restricted. Denied for:", userEmail)
-        return NextResponse.redirect(new URL("/dashboard/orders", nextUrl))
-      }
-    }
-
-    console.log("✅ Admin access granted for:", userEmail)
   }
 
-  return NextResponse.next()
-})
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: [
@@ -72,4 +88,4 @@ export const config = {
     "/my-account/:path*",
     "/my-account",
   ],
-}
+};

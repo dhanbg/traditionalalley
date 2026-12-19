@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { signIn, getProviders } from "next-auth/react";
+import { signIn, getProviders } from "@/lib/auth/react-compat";
 
 export default function Login() {
   const [passwordType, setPasswordType] = useState("password");

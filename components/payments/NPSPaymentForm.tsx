@@ -1,4 +1,4 @@
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { useState, useMemo } from "react";
 import { useNPS } from "@/utils/useNPS";
 import { useContextElement } from "@/context/Context";

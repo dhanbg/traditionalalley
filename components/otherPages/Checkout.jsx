@@ -10,7 +10,7 @@ import DHLShippingForm from "../shipping/DHLShippingForm";
 import { fetchDataFromApi, createData, updateData, updateUserBagWithPayment, updateUserBagWithCOD, createOrderRecord, updateProductStock, deleteData } from "@/utils/api";
 import { checkWelcomeCouponUsage, getWelcomeCouponForAutoSelection, calculateDiscountedPricing } from "@/utils/productVariantUtils";
 import { processPostPaymentStockAndCart } from "@/utils/postPaymentProcessing";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import PriceDisplay from "@/components/common/PriceDisplay";
 import { convertUsdToNpr, getExchangeRate } from "@/utils/currency";
 import styles from './Checkout.module.css'; // Import CSS module for Checkout component

@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import { useSession, signIn, signOut, getProviders } from "next-auth/react";
+import { useSession, signIn, signOut, getProviders } from "@/lib/auth/react-compat";
 import Link from "next/link";
 
 export default function AuthDebugPage() {

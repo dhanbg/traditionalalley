@@ -1,75 +1,87 @@
-import NextAuth from "next-auth"
-import Credentials from "next-auth/providers/credentials"
-import bcrypt from "bcryptjs"
-import { fetchDataFromApi } from "@/utils/api"
-import authConfig from "./auth.config"
+import { cookies } from "next/headers";
+import { getNeonAuth, isAdminEmail, NEON_AUTH_COOKIE_PREFIX } from "@/lib/neonAuth";
+import { getPool } from "@/lib/db";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  ...authConfig,
-  providers: [
-    ...authConfig.providers,
-    Credentials({
-      name: "credentials",
-      credentials: {
-        email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" },
-      },
-      async authorize(credentials) {
-        console.log("Authentication attempt")
+export interface AppSessionUser {
+  id: string;
+  neonUserId?: string;
+  email: string;
+  name: string;
+  image?: string;
+  role: string;
+}
 
-        if (!credentials?.email || !credentials?.password) {
-          console.log("Authentication failed")
-          return null
+export interface AppSession {
+  user: AppSessionUser;
+  sessionId?: string;
+  expiresAt?: string;
+}
+
+export async function auth(): Promise<AppSession | null> {
+  try {
+    const cookieStore = await cookies();
+    const hasNeonCookie = cookieStore
+      .getAll()
+      .some((c) => c.name.startsWith(NEON_AUTH_COOKIE_PREFIX));
+    if (!hasNeonCookie) return null;
+
+    const { data, error } = await getNeonAuth().getSession();
+    if (error || !data?.user?.email) return null;
+
+    const neonUser = data.user as any;
+    const email = String(neonUser.email).trim().toLowerCase();
+    let stableId = String(neonUser.id);
+    let displayName = String(neonUser.name || "").trim();
+    let image = String(neonUser.image || "");
+
+    // Seamless bridge: keep existing user_datas.auth_user_id so orders, carts, and coupons stay linked
+    try {
+      const pool = getPool();
+      const res = await pool.query(
+        `SELECT auth_user_id, first_name, last_name, avatar
+         FROM user_datas
+         WHERE LOWER(email) = $1
+         ORDER BY (published_at IS NOT NULL) DESC, created_at DESC NULLS LAST
+         LIMIT 1`,
+        [email]
+      );
+      if (res.rows[0]) {
+        const row = res.rows[0];
+        if (row.auth_user_id) stableId = String(row.auth_user_id);
+        if (!displayName) {
+          displayName = `${row.first_name || ""} ${row.last_name || ""}`.trim();
         }
+        if (!image && row.avatar) image = String(row.avatar);
+      }
+    } catch (dbErr) {
+      console.warn("[auth] legacy user_datas lookup warning:", (dbErr as Error)?.message);
+    }
 
-        try {
-          // Find user in Strapi (get the most recent one)
-          const userResponse = await fetchDataFromApi(
-            `/api/user-data?filters[email][$eq]=${encodeURIComponent(credentials.email as string)}&sort=createdAt:desc`
-          )
+    const role = isAdminEmail(email)
+      ? "admin"
+      : String(neonUser.role || "user");
 
-          if (!userResponse?.data || userResponse.data.length === 0) {
-            console.log("Authentication failed")
-            return null
-          }
-
-          const user = userResponse.data[0]
-
-          if (!user.password) {
-            console.log("Authentication failed")
-            return null
-          }
-
-          const isPasswordValid = await bcrypt.compare(credentials.password as string, user.password as string)
-
-          if (!isPasswordValid) {
-            console.log("Authentication failed")
-            return null
-          }
-
-          console.log("Authentication successful")
-
-          // Generate a new session ID instead of using the stored authUserId (if missing)
-          // Otherwise, prioritize the stable authUserId from the database to keep session query selectors intact
-          const sessionId = `credentials_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-          const stableId = user.authUserId || sessionId
-
-          const authUser = {
-            id: stableId,
-            email: user.email,
-            name: `${user.firstName || ""}`.trim() + (user.lastName ? ` ${user.lastName}` : ""),
-            image: user.avatar || "",
-            role: "user",
-          }
-
-          return authUser
-        } catch (error) {
-          console.log("Authentication failed", error)
-          return null
-        }
+    return {
+      user: {
+        id: stableId,
+        neonUserId: String(neonUser.id),
+        email: String(neonUser.email),
+        name: displayName || email.split("@")[0],
+        image,
+        role,
       },
-    }),
-  ],
-  session: { strategy: "jwt" },
-  secret: process.env.NEXTAUTH_SECRET,
-})
+      sessionId: (data as any)?.session?.id ? String((data as any).session.id) : undefined,
+      expiresAt: (data as any)?.session?.expiresAt
+        ? new Date((data as any).session.expiresAt).toISOString()
+        : undefined,
+    };
+  } catch (err) {
+    console.warn("[auth] getSession error:", (err as Error)?.message);
+    return null;
+  }
+}
+
+export const handlers = {
+  GET: () => new Response("Use /api/auth/[...path]", { status: 404 }),
+  POST: () => new Response("Use /api/auth/[...path]", { status: 404 }),
+};

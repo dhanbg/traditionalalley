@@ -13,6 +13,7 @@ import {
   Tag,
   ShoppingBag,
   ImageIcon,
+  Users,
   BarChart3,
   ExternalLink,
   Menu,
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/admin/top-picks", label: "New Arrivals", icon: Sparkles },
   { href: "/admin/marketing", label: "Coupons & Offers", icon: Tag },
   { href: "/admin/orders", label: "Orders & Shipping", icon: ShoppingBag },
+  { href: "/admin/users", label: "Users & Sessions", icon: Users },
   { href: "/admin/media", label: "Media Library (R2)", icon: ImageIcon },
 ];
 

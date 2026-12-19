@@ -1,6 +1,6 @@
 'use client';
 
-import { signIn, useSession } from "next-auth/react";
+import { signIn, useSession } from "@/lib/auth/react-compat";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 

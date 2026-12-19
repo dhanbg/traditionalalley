@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { fetchDataFromApi, createData, getOptimizedImageUrl } from "@/utils/api";
 
 export default function ToReview() {

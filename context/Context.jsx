@@ -2,7 +2,7 @@
 import { allProducts } from "@/data/productsWomen";
 import { openCartModal } from "@/utils/openCartModal";
 import { openWistlistModal } from "@/utils/openWishlist";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { API_URL, CARTS_API, USER_CARTS_API, PRODUCT_BY_DOCUMENT_ID_API } from "@/utils/urls";
 import { fetchDataFromApi, createData, updateData, deleteData } from "@/utils/api";
 import { getImageUrl, getBestImageUrl } from "@/utils/imageUtils";

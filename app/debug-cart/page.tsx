@@ -1,6 +1,6 @@
 "use client";
 import { useContextElement } from "@/context/Context";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 
 export default function DebugCartPage() {
   const { cartProducts, clearCart, clearPurchasedItemsFromCart, totalPrice } = useContextElement();

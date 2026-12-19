@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { X, ArrowUpRight, LogIn, LogOut, User } from "lucide-react";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signIn, signOut } from "@/lib/auth/react-compat";
 import { useAppSheetStore } from "@/store/useAppSheetStore";
 import { fetchCollectionsCached } from "@/utils/api";
 import { defaultNavigationCollections } from "@/data/defaultCollections";

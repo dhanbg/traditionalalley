@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CartLength from "../common/CartLength";
 import CurrencySwitcher from "../common/CurrencySwitcher";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signIn, signOut } from "@/lib/auth/react-compat";
 import { useContextElement } from "@/context/Context";
 import Skiper58Navigation from "@/components/homes/Skiper58Navigation";
 

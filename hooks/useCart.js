@@ -2,7 +2,7 @@
 
 import { useDispatch, useSelector } from 'react-redux';
 import { useCallback, useEffect, useRef } from 'react';
-import { useSession } from 'next-auth/react';
+import { useSession } from "@/lib/auth/react-compat";
 import { allProducts } from '@/data/productsWomen';
 import { getImageUrl } from '@/utils/imageUtils';
 import { validateCartStock } from '@/utils/stockValidation';

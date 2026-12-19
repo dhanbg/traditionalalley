@@ -13,6 +13,7 @@
     "@aws-sdk/client-s3": "^3.1194.0",
     "@emailjs/browser": "^4.4.1",
     "@google-analytics/data": "^7.2.1",
+    "@neondatabase/auth": "^0.7.0-beta",
     "@popperjs/core": "^2.11.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@react-three/drei": "^10.7.9",

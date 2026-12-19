@@ -6,7 +6,7 @@ import Context from "@/context/Context";
 import { ToastProvider } from "@/context/ToastContext";
 import ScrollTop from "@/components/common/ScrollTop";
 import NextTopLoader from 'nextjs-toploader';
-import { SessionProvider } from "next-auth/react";
+import { SessionProvider } from "@/lib/auth/react-compat";
 import QueryProvider from "@/providers/QueryProvider";
 
 // Code-split heavy modals and non-critical widgets to reduce initial bundle size

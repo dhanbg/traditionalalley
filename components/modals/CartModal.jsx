@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useContextElement } from "@/context/Context";
-import { useSession, signIn } from "next-auth/react";
+import { useSession, signIn } from "@/lib/auth/react-compat";
 import { fetchDataFromApi } from "@/utils/api";
 import { PRODUCT_BY_DOCUMENT_ID_API, API_URL } from "@/utils/urls";
 import { getImageUrl } from "@/utils/imageUtils";

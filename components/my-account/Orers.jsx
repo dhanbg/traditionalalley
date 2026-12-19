@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth/react-compat";
 import { fetchDataFromApi } from "@/utils/api";
 import { USER_BAGS_API } from "@/utils/urls";
 import Link from "next/link";

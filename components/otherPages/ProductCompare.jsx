@@ -3,7 +3,7 @@ import { useContextElement } from "@/context/Context";
 import Image from "next/image";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
-import { useSession, signIn } from "next-auth/react";
+import { useSession, signIn } from "@/lib/auth/react-compat";
 import { fetchDataFromApi, getOptimizedImageUrl } from "@/utils/api";
 import { API_URL, PRODUCT_REVIEWS_API, PRODUCT_POPULATE, COLLECTION_POPULATE } from "@/utils/urls";
 import { openCartModal } from "@/utils/openCartModal";
