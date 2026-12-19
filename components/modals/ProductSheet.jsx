@@ -9,10 +9,11 @@ import { fetchDataFromApi } from "@/utils/api";
 import { PRODUCT_BY_DOCUMENT_ID_API } from "@/utils/urls";
 import { getBestImageUrl } from "@/utils/imageUtils";
 import { calculateDiscountedPricing } from "@/utils/productVariantUtils";
-import { getDualPriceDisplay } from "@/utils/currency";
+import { calculatePrice, getDualPriceDisplay } from "@/utils/currency";
 import { calculateInStock } from "@/utils/stockUtils";
 
 const DEFAULT_IMG = "/logo.png";
+const DEFAULT_HOME_TITLE = "Traditional Alley - Authentic Nepali Fashion & Traditional Clothing";
 
 function cleanColorLabel(raw) {
   if (!raw) return "";
@@ -300,6 +301,7 @@ export default function ProductSheet() {
   const [copiedLink, setCopiedLink] = useState(false);
   const trackedViewIdRef = useRef(null);
   const prevUrlRef = useRef(null);
+  const prevTitleRef = useRef(null);
   const wasOpenRef = useRef(false);
   const copyTimerRef = useRef(null);
   const touchStartXRef = useRef(0);
@@ -511,9 +513,11 @@ export default function ProductSheet() {
     if (open) {
       if (!wasOpenRef.current) {
         const current = window.location.pathname + window.location.search;
-        prevUrlRef.current = window.location.pathname.startsWith("/product-detail/")
-          ? "/"
-          : current;
+        const landedOnProductLink = window.location.pathname.startsWith("/product-detail/");
+        prevUrlRef.current = landedOnProductLink ? "/" : current;
+        prevTitleRef.current = landedOnProductLink
+          ? DEFAULT_HOME_TITLE
+          : document.title || DEFAULT_HOME_TITLE;
         wasOpenRef.current = true;
         setCopiedLink(false);
       }
@@ -524,13 +528,25 @@ export default function ProductSheet() {
           window.history.replaceState(window.history.state, "", targetProductPath);
         }
       }
+
+      if (!awaitingInitialVariant) {
+        const activeTitle = activeOption?.title || fullProduct?.title;
+        if (activeTitle) {
+          const nextTitle = `${activeTitle} | Traditional Alley`;
+          if (document.title !== nextTitle) {
+            document.title = nextTitle;
+          }
+        }
+      }
       return;
     }
 
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
       const restoreUrl = prevUrlRef.current;
+      const restoreTitle = prevTitleRef.current;
       prevUrlRef.current = null;
+      prevTitleRef.current = null;
       setCopiedLink(false);
       if (restoreUrl) {
         const current = window.location.pathname + window.location.search;
@@ -538,8 +554,11 @@ export default function ProductSheet() {
           window.history.replaceState(window.history.state, "", restoreUrl);
         }
       }
+      if (restoreTitle && document.title !== restoreTitle) {
+        document.title = restoreTitle;
+      }
     }
-  }, [open, awaitingInitialVariant, targetProductPath]);
+  }, [open, awaitingInitialVariant, targetProductPath, activeOption?.title, fullProduct?.title]);
 
   useEffect(() => {
     return () => {
@@ -594,7 +613,12 @@ export default function ProductSheet() {
         : activeOption.documentId || activeOption.id;
     if (!currentId || trackedViewIdRef.current === currentId) return;
 
-    const priceVal = parseFloat(activeOption.price) || 0;
+    const activeCurrency = userCurrency || "NPR";
+    const priceVal = calculatePrice(
+      parseFloat(activeOption.price) || 0,
+      activeCurrency,
+      exchangeRate
+    ).price;
     const titleVal = activeOption.title || fullProduct?.title || "Product";
 
     if (typeof window !== "undefined") {
@@ -604,14 +628,14 @@ export default function ProductSheet() {
           content_ids: [currentId],
           content_type: "product",
           value: priceVal,
-          currency: userCurrency || "NPR",
+          currency: activeCurrency,
         });
       }
       if (window.dataLayer) {
         window.dataLayer.push({
           event: "view_item",
           ecommerce: {
-            currency: userCurrency || "NPR",
+            currency: activeCurrency,
             value: priceVal,
             items: [
               {
@@ -626,7 +650,7 @@ export default function ProductSheet() {
       }
     }
     trackedViewIdRef.current = currentId;
-  }, [open, activeOption, awaitingInitialVariant, fullProduct?.title, userCurrency]);
+  }, [open, activeOption, awaitingInitialVariant, fullProduct?.title, userCurrency, exchangeRate]);
 
   const galleryImages = useMemo(() => {
     if (!activeOption) return [DEFAULT_IMG];

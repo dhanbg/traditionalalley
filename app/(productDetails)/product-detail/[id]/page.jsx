@@ -215,7 +215,7 @@ export default async function page({ params }) {
     offers: {
       '@type': 'Offer',
       url: `https://traditionalalley.com.np/product-detail/${id}`,
-      priceCurrency: 'USD',
+      priceCurrency: 'NPR',
       price: product.price || 0,
       priceValidUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       validFrom: product.createdAt ? product.createdAt.split('T')[0] : '2025-01-01',
@@ -230,7 +230,7 @@ export default async function page({ params }) {
         shippingRate: {
           '@type': 'MonetaryAmount',
           value: '0',
-          currency: 'USD',
+          currency: 'NPR',
         },
         shippingDestination: [
           { '@type': 'DefinedRegion', addressCountry: 'NP' },

@@ -63,9 +63,9 @@ export async function GET() {
         ? (rawImg.startsWith('http') ? rawImg : `${API_URL}${rawImg}`)
         : `${baseUrl}/og-image.jpg`;
 
-      // Price formatted for Google Merchant (e.g., "75.00 USD")
+      // DB prices are stored in NPR (e.g., "6900.00 NPR")
       const priceNum = Number(p.price) || 0;
-      const priceFormatted = `${priceNum.toFixed(2)} USD`;
+      const priceFormatted = `${priceNum.toFixed(2)} NPR`;
 
       const mpn = escapeXml(p.product_code || p.sku || id);
       const collectionName = p.collection?.name || p.collection?.title || 'Ethnic Wear';
@@ -102,23 +102,23 @@ ${additionalImagesXml ? additionalImagesXml + '\n' : ''}        <g:condition>new
         <g:product_type>Apparel &amp; Accessories &gt; Clothing &gt; Traditional &amp; Cultural Clothing &gt; ${escapeXml(collectionName)}</g:product_type>
         <g:shipping>
           <g:country>NP</g:country>
-          <g:price>0.00 USD</g:price>
+          <g:price>0.00 NPR</g:price>
         </g:shipping>
         <g:shipping>
           <g:country>US</g:country>
-          <g:price>0.00 USD</g:price>
+          <g:price>0.00 NPR</g:price>
         </g:shipping>
         <g:shipping>
           <g:country>AU</g:country>
-          <g:price>0.00 USD</g:price>
+          <g:price>0.00 NPR</g:price>
         </g:shipping>
         <g:shipping>
           <g:country>GB</g:country>
-          <g:price>0.00 USD</g:price>
+          <g:price>0.00 NPR</g:price>
         </g:shipping>
         <g:shipping>
           <g:country>CA</g:country>
-          <g:price>0.00 USD</g:price>
+          <g:price>0.00 NPR</g:price>
         </g:shipping>
       </item>`;
     }).join('\n');
