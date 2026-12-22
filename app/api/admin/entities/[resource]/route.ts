@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { handleStrapiRequest } from "@/lib/db/strapiCompat";
+import { revalidateCatalogResource } from "@/lib/cacheRevalidate";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export async function POST(
     const endpoint = qs ? `/api/${resource}?${qs}` : `/api/${resource}?populate=*`;
 
     const res = await handleStrapiRequest("POST", endpoint, body);
+    if (res.status < 400) revalidateCatalogResource(resource);
     return NextResponse.json(res.body, { status: res.status });
   } catch (error: any) {
     console.error(`[admin/entities/${resource}] POST error:`, error);

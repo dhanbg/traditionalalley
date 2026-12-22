@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 120;
+export const revalidate = 300;
 
 export async function GET(request: NextRequest) {
   try {
@@ -18,15 +18,15 @@ export async function GET(request: NextRequest) {
     const res = await handleStrapiRequest('GET', `/api/product-variants?${searchParams.toString()}`);
     return NextResponse.json(res.body, {
       status: res.status,
-      headers: {
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
-      },
+      headers: res.status < 400
+        ? { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1800' }
+        : { 'Cache-Control': 'no-store' },
     });
   } catch (error: any) {
     console.error('Error in product-variants API route:', error?.message || error);
     return NextResponse.json(
-      { error: error?.message || 'Internal server error' },
-      { status: 500 }
+      { error: 'Internal server error' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

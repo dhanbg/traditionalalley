@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 120;
+export const revalidate = 900;
 
 export async function GET(request) {
   try {
@@ -22,12 +22,15 @@ export async function GET(request) {
     const res = await handleStrapiRequest('GET', `/api/categories?${searchParams.toString()}`);
     return NextResponse.json(res.body, {
       status: res.status,
-      headers: {
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
-      },
+      headers: res.status < 400
+        ? { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' }
+        : { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Error fetching categories from Neon:', error?.message || error);
-    return NextResponse.json({ data: [], meta: { error: error?.message || 'Database error' } });
+    return NextResponse.json(
+      { data: [], error: 'Internal server error' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 60;
+export const revalidate = 300;
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,15 +19,15 @@ export async function GET(request: NextRequest) {
     const res = await handleStrapiRequest('GET', `/api/top-picks?${searchParams.toString()}`);
     return NextResponse.json(res.body, {
       status: res.status,
-      headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-      },
+      headers: res.status < 400
+        ? { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1800' }
+        : { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Error in top-picks API route:', error);
     return NextResponse.json(
       { error: 'Internal server error' },
-      { status: 500 }
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

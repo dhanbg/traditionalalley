@@ -40,6 +40,9 @@ export async function GET() {
 
   try {
     const response = await fetchDataFromApi('/api/products?pagination[pageSize]=100&populate=*');
+    if (response?.success === false || response?.meta?.error) {
+      throw new Error(response?.meta?.error || response?.error || 'Database error');
+    }
     const products = Array.isArray(response?.data) ? response.data : [];
 
     const activeProducts = products.filter(

@@ -21,15 +21,15 @@ export async function GET(request, { params }) {
 
     return NextResponse.json(res.body, {
       status: res.status,
-      headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-      },
+      headers: res.status < 400
+        ? { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' }
+        : { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Error fetching collection from Neon:', error?.message || error);
     return NextResponse.json(
-      { error: 'Failed to fetch collection', details: error?.message },
-      { status: 500 }
+      { error: 'Failed to fetch collection' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

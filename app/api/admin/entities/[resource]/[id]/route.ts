@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { handleStrapiRequest } from "@/lib/db/strapiCompat";
+import { revalidateCatalogResource } from "@/lib/cacheRevalidate";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,7 @@ async function handleUpdate(
       : `/api/${resource}/${encodeURIComponent(id)}?populate=*`;
 
     const res = await handleStrapiRequest(method, endpoint, body);
+    if (res.status < 400) revalidateCatalogResource(resource);
     return NextResponse.json(res.body, { status: res.status });
   } catch (error: any) {
     console.error(`[admin/entities/${resource}/${id}] ${method} error:`, error);
@@ -108,6 +110,7 @@ export async function DELETE(
       "DELETE",
       `/api/${resource}/${encodeURIComponent(id)}`
     );
+    if (res.status < 400) revalidateCatalogResource(resource);
     return NextResponse.json(res.body, { status: res.status });
   } catch (error: any) {
     console.error(`[admin/entities/${resource}/${id}] DELETE error:`, error);

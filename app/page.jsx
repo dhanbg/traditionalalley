@@ -1,8 +1,8 @@
 import HomePage from './HomePage';
 import { loadHomePageData } from '@/lib/homeData';
 
-// ✅ PERFORMANCE: Enable ISR - cache for 60 seconds
-export const revalidate = 60; // Revalidate every 60 seconds
+// ✅ PERFORMANCE: Enable ISR - cache for 5 minutes (admin writes trigger on-demand revalidation)
+export const revalidate = 300;
 
 // Metadata for the home page
 export const metadata = {

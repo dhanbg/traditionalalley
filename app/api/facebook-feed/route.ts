@@ -257,8 +257,8 @@ ${xmlItems}
   } catch (error: any) {
     console.error('❌ [FACEBOOK-FEED] Error generating product feed:', error);
     return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
+      { success: false, error: 'Failed to generate product feed' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

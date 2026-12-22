@@ -168,10 +168,32 @@ async function loadMediaMap(
   const fileIds = Array.from(new Set(filteredLinks.map((l) => l.fileId).filter((v): v is number => typeof v === "number")));
   if (fileIds.length === 0) return out;
 
-  const fileRows = await db.select().from(files).where(inArray(files.id, fileIds));
+  const fileRows = await db
+    .select({
+      id: files.id,
+      documentId: files.documentId,
+      name: files.name,
+      alternativeText: files.alternativeText,
+      caption: files.caption,
+      width: files.width,
+      height: files.height,
+      formats: files.formats,
+      hash: files.hash,
+      ext: files.ext,
+      mime: files.mime,
+      size: files.size,
+      url: files.url,
+      previewUrl: files.previewUrl,
+      provider: files.provider,
+      createdAt: files.createdAt,
+      updatedAt: files.updatedAt,
+      publishedAt: files.publishedAt,
+    })
+    .from(files)
+    .where(inArray(files.id, fileIds));
   const fileById = new Map<number, Record<string, any>>();
   for (const fr of fileRows) {
-    fileById.set(fr.id, fileRowToApi(fr));
+    fileById.set(fr.id, fileRowToApi(fr as typeof files.$inferSelect));
   }
 
   for (const link of filteredLinks) {
@@ -891,6 +913,285 @@ function splitPayload(entity: EntityDef, rawBody: any) {
 }
 
 // ---------------------------------------------------------------------------
+// SQL WHERE / SELECT / ORDER BY compiler (avoids full-table scans & egress)
+// ---------------------------------------------------------------------------
+const SAFE_IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+function quoteIdent(name: string): string {
+  if (!SAFE_IDENT.test(name)) {
+    throw new Error(`Unsafe SQL identifier: ${name}`);
+  }
+  return `"${name}"`;
+}
+
+function escapeLike(val: unknown): string {
+  return String(val).replace(/[\\%_]/g, "\\$&");
+}
+
+function sqlRowToEntityRow(entity: EntityDef, pgRow: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [col, prop] of Object.entries(entity.colToProp)) {
+    if (col in pgRow) {
+      out[prop] = pgRow[col];
+    }
+  }
+  return out;
+}
+
+function normalizeRequestedFields(rawFields: any): string[] {
+  if (!rawFields) return [];
+  const list = Array.isArray(rawFields)
+    ? rawFields
+    : typeof rawFields === "string"
+      ? rawFields.split(",")
+      : Object.values(rawFields);
+  return list.map((f) => String(f).trim()).filter(Boolean);
+}
+
+function buildSelectColumns(entity: EntityDef, alias: string, rawFields: any, rawSort: any): string {
+  const requested = normalizeRequestedFields(rawFields);
+  if (requested.length === 0) return `${alias}.*`;
+
+  const cols = new Set<string>(["id", "document_id", "published_at"]);
+  for (const f of requested) {
+    const col = entity.attrs[f];
+    if (!col) return `${alias}.*`;
+    cols.add(col);
+  }
+  for (const s of parseSortSpecs(rawSort)) {
+    const col = entity.attrs[s.field];
+    if (col) cols.add(col);
+  }
+  return Array.from(cols)
+    .map((c) => `${alias}.${quoteIdent(c)}`)
+    .join(", ");
+}
+
+function pushParam(params: any[], value: any): string {
+  params.push(value);
+  return `$${params.length}`;
+}
+
+function isStrictInt(val: any): boolean {
+  if (typeof val === "number") return Number.isInteger(val);
+  return typeof val === "string" && /^-?\d+$/.test(val.trim());
+}
+
+function coerceSqlScalar(col: string, val: any): { ok: boolean; value: any } {
+  if (val === null || val === undefined) return { ok: true, value: null };
+  if (col === "id") {
+    if (!isStrictInt(val)) return { ok: false, value: null };
+    return { ok: true, value: Number(val) };
+  }
+  if (val instanceof Date) return { ok: true, value: val };
+  if (typeof val === "boolean" || typeof val === "number" || typeof val === "string") {
+    return { ok: true, value: val };
+  }
+  return { ok: true, value: String(val) };
+}
+
+function compileScalarOpSql(ref: string, col: string, op: string, target: any, params: any[]): string | null {
+  switch (op) {
+    case "$eq": {
+      if (target === "null" || target === null) return `${ref} IS NULL`;
+      const c = coerceSqlScalar(col, target);
+      if (!c.ok) return "FALSE";
+      return `${ref} = ${pushParam(params, c.value)}`;
+    }
+    case "$eqi": {
+      if (target === null || target === undefined) return "FALSE";
+      return `LOWER(${ref}::text) = LOWER(${pushParam(params, String(target))})`;
+    }
+    case "$ne": {
+      if (target === "null" || target === null) return `${ref} IS NOT NULL`;
+      const c = coerceSqlScalar(col, target);
+      if (!c.ok) return "TRUE";
+      return `(${ref} IS NULL OR ${ref} <> ${pushParam(params, c.value)})`;
+    }
+    case "$nei": {
+      if (target === null || target === undefined) return "TRUE";
+      return `(${ref} IS NULL OR LOWER(${ref}::text) <> LOWER(${pushParam(params, String(target))}))`;
+    }
+    case "$in":
+    case "$notIn": {
+      const arr = Array.isArray(target) ? target : [target];
+      const hasNull = arr.some((item) => item === "null" || item === null);
+      const nonNullPlaceholders: string[] = [];
+      for (const item of arr) {
+        if (item === "null" || item === null) continue;
+        const c = coerceSqlScalar(col, item);
+        if (!c.ok) continue;
+        nonNullPlaceholders.push(pushParam(params, c.value));
+      }
+      const parts: string[] = [];
+      if (hasNull) parts.push(`${ref} IS NULL`);
+      if (nonNullPlaceholders.length > 0) parts.push(`${ref} IN (${nonNullPlaceholders.join(", ")})`);
+      const matchExpr = parts.length > 0 ? `(${parts.join(" OR ")})` : "FALSE";
+      if (op === "$in") return matchExpr;
+      if (hasNull) return `(${ref} IS NOT NULL AND NOT ${matchExpr})`;
+      return nonNullPlaceholders.length > 0 ? `(${ref} IS NULL OR NOT (${ref} IN (${nonNullPlaceholders.join(", ")})))` : "TRUE";
+    }
+    case "$contains":
+      return `${ref}::text LIKE ${pushParam(params, `%${escapeLike(target)}%`)} ESCAPE '\\'`;
+    case "$containsi":
+      return `${ref}::text ILIKE ${pushParam(params, `%${escapeLike(target)}%`)} ESCAPE '\\'`;
+    case "$notContains":
+      return `(${ref} IS NULL OR ${ref}::text NOT LIKE ${pushParam(params, `%${escapeLike(target)}%`)} ESCAPE '\\')`;
+    case "$notContainsi":
+      return `(${ref} IS NULL OR ${ref}::text NOT ILIKE ${pushParam(params, `%${escapeLike(target)}%`)} ESCAPE '\\')`;
+    case "$startsWith":
+      return `${ref}::text LIKE ${pushParam(params, `${escapeLike(target)}%`)} ESCAPE '\\'`;
+    case "$startsWithi":
+      return `${ref}::text ILIKE ${pushParam(params, `${escapeLike(target)}%`)} ESCAPE '\\'`;
+    case "$endsWith":
+      return `${ref}::text LIKE ${pushParam(params, `%${escapeLike(target)}`)} ESCAPE '\\'`;
+    case "$endsWithi":
+      return `${ref}::text ILIKE ${pushParam(params, `%${escapeLike(target)}`)} ESCAPE '\\'`;
+    case "$null": {
+      const expectNull = target === true || target === "true";
+      return expectNull ? `${ref} IS NULL` : `${ref} IS NOT NULL`;
+    }
+    case "$notNull": {
+      const expectNotNull = target === true || target === "true";
+      return expectNotNull ? `${ref} IS NOT NULL` : `${ref} IS NULL`;
+    }
+    case "$gt":
+    case "$gte":
+    case "$lt":
+    case "$lte": {
+      if (target === null || target === undefined) return "FALSE";
+      const c = coerceSqlScalar(col, target);
+      if (!c.ok) return "FALSE";
+      const sqlOp = op === "$gt" ? ">" : op === "$gte" ? ">=" : op === "$lt" ? "<" : "<=";
+      return `${ref} ${sqlOp} ${pushParam(params, c.value)}`;
+    }
+    default: {
+      const c = coerceSqlScalar(col, toComparable(target));
+      if (!c.ok) return "FALSE";
+      return `${ref} = ${pushParam(params, c.value)}`;
+    }
+  }
+}
+
+function compileWhereSql(
+  entity: EntityDef,
+  alias: string,
+  filters: any,
+  params: any[],
+  includeDrafts: boolean,
+  ctx: { seq: number }
+): string | null {
+  if (!filters || typeof filters !== "object") return "TRUE";
+  const clauses: string[] = [];
+
+  for (const [k, v] of Object.entries(filters)) {
+    if (k === "$or") {
+      const arr = Array.isArray(v) ? v : Object.values(v as any);
+      if (arr.length === 0) continue;
+      const parts: string[] = [];
+      for (const sub of arr) {
+        const compiled = compileWhereSql(entity, alias, sub, params, includeDrafts, ctx);
+        if (compiled === null) return null;
+        parts.push(`(${compiled})`);
+      }
+      clauses.push(`(${parts.join(" OR ")})`);
+      continue;
+    }
+    if (k === "$and") {
+      const arr = Array.isArray(v) ? v : Object.values(v as any);
+      for (const sub of arr) {
+        const compiled = compileWhereSql(entity, alias, sub, params, includeDrafts, ctx);
+        if (compiled === null) return null;
+        clauses.push(`(${compiled})`);
+      }
+      continue;
+    }
+    if (k === "$not") {
+      const compiled = compileWhereSql(entity, alias, v, params, includeDrafts, ctx);
+      if (compiled === null) return null;
+      clauses.push(`NOT (${compiled})`);
+      continue;
+    }
+
+    if (entity.relations[k]) {
+      const rel = entity.relations[k];
+      const target = ENTITIES[rel.target];
+      if (!target) return null;
+      const linkTable = (rel.linkTable as any)?.[Symbol.for("drizzle:Name")];
+      if (!linkTable || !SAFE_IDENT.test(linkTable)) return null;
+
+      const idx = ++ctx.seq;
+      const lAlias = `l${idx}`;
+      const tAlias = `t${idx}`;
+
+      if (v && typeof v === "object" && ("$null" in v || "$notNull" in v)) {
+        const pubCheck = includeDrafts
+          ? "TRUE"
+          : `(${tAlias}."published_at" IS NOT NULL OR (${tAlias}."document_id" IS NOT NULL AND EXISTS (SELECT 1 FROM ${quoteIdent(target.tableName)} p${idx} WHERE p${idx}."document_id" = ${tAlias}."document_id" AND p${idx}."published_at" IS NOT NULL)))`;
+        const existsExpr = `EXISTS (SELECT 1 FROM ${quoteIdent(linkTable)} ${lAlias} JOIN ${quoteIdent(target.tableName)} ${tAlias} ON ${tAlias}."id" = ${lAlias}.${quoteIdent(rel.dstCol)} WHERE ${lAlias}.${quoteIdent(rel.srcCol)} = ${alias}."id" AND ${pubCheck})`;
+        if ("$null" in v) {
+          const wantNull = (v as any).$null === "true" || (v as any).$null === true;
+          clauses.push(wantNull ? `NOT ${existsExpr}` : existsExpr);
+        }
+        if ("$notNull" in v) {
+          const wantNotNull = (v as any).$notNull === "true" || (v as any).$notNull === true;
+          clauses.push(wantNotNull ? existsExpr : `NOT ${existsExpr}`);
+        }
+        continue;
+      }
+
+      const subDirect = compileWhereSql(target, tAlias, v, params, includeDrafts, ctx);
+      if (subDirect === null) return null;
+
+      if (includeDrafts) {
+        clauses.push(
+          `EXISTS (SELECT 1 FROM ${quoteIdent(linkTable)} ${lAlias} JOIN ${quoteIdent(target.tableName)} ${tAlias} ON ${tAlias}."id" = ${lAlias}.${quoteIdent(rel.dstCol)} WHERE ${lAlias}.${quoteIdent(rel.srcCol)} = ${alias}."id" AND (${subDirect}))`
+        );
+      } else {
+        const pIdx = ++ctx.seq;
+        const pAlias = `p${pIdx}`;
+        const subPub = compileWhereSql(target, pAlias, v, params, includeDrafts, ctx);
+        if (subPub === null) return null;
+        clauses.push(
+          `EXISTS (SELECT 1 FROM ${quoteIdent(linkTable)} ${lAlias} JOIN ${quoteIdent(target.tableName)} ${tAlias} ON ${tAlias}."id" = ${lAlias}.${quoteIdent(rel.dstCol)} WHERE ${lAlias}.${quoteIdent(rel.srcCol)} = ${alias}."id" AND ((${tAlias}."published_at" IS NOT NULL AND (${subDirect})) OR (${tAlias}."published_at" IS NULL AND ${tAlias}."document_id" IS NOT NULL AND EXISTS (SELECT 1 FROM ${quoteIdent(target.tableName)} ${pAlias} WHERE ${pAlias}."document_id" = ${tAlias}."document_id" AND ${pAlias}."published_at" IS NOT NULL AND (${subPub})))))`
+        );
+      }
+      continue;
+    }
+
+    const col = entity.attrs[k];
+    if (!col) return null;
+    const ref = `${alias}.${quoteIdent(col)}`;
+    if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      for (const [op, opVal] of Object.entries(v)) {
+        const opSql = compileScalarOpSql(ref, col, op, opVal, params);
+        if (opSql === null) return null;
+        clauses.push(opSql);
+      }
+    } else {
+      const eqSql = compileScalarOpSql(ref, col, "$eq", v, params);
+      if (eqSql === null) return null;
+      clauses.push(eqSql);
+    }
+  }
+
+  return clauses.length > 0 ? clauses.join(" AND ") : "TRUE";
+}
+
+function buildOrderBySql(entity: EntityDef, alias: string, rawSort: any): string | null {
+  const specs = parseSortSpecs(rawSort);
+  if (specs.length === 0) return `${alias}."id" ASC`;
+  const parts: string[] = [];
+  for (const { field, dir } of specs) {
+    const col = entity.attrs[field];
+    if (!col) return null;
+    parts.push(`${alias}.${quoteIdent(col)} ${dir === "desc" ? "DESC NULLS LAST" : "ASC NULLS LAST"}`);
+  }
+  parts.push(`${alias}."id" ASC`);
+  return parts.join(", ");
+}
+
+// ---------------------------------------------------------------------------
 // Main Strapi v5 Compatibility Entrypoint
 // ---------------------------------------------------------------------------
 export async function handleStrapiRequest(
@@ -916,23 +1217,34 @@ export async function handleStrapiRequest(
 
   const query = parseStrapiQuery(search);
   const db = getDb();
+  const pool = getPool();
 
   // ---- GET ----
   if (upperMethod === "GET") {
     const includeDrafts = query.status === "draft" || query.publicationState === "preview";
     const populateSpec = parsePopulate(query.populate);
+    const selectCols = buildSelectColumns(entity, "t0", query.fields, query.sort);
+    const tableIdent = quoteIdent(entity.tableName);
 
-    const rawRows = (await db.select().from(entity.table)) as Record<string, any>[];
-    let rows = includeDrafts
-      ? dedupeByDocumentId(rawRows, true)
-      : rawRows.filter((r) => Boolean(r.publishedAt));
-
-    // Single record GET /api/:resource/:idOrDocId
+    // Single record GET /api/:resource/:idOrDocId (at most 1 row fetched from Postgres)
     if (idOrDocId) {
-      const match =
-        rows.find((r) => r.documentId === idOrDocId) ||
-        (/^\d+$/.test(idOrDocId) ? rows.find((r) => Number(r.id) === Number(idOrDocId)) : undefined) ||
-        rawRows.find((r) => r.documentId === idOrDocId);
+      let match: Record<string, any> | undefined;
+      const docRes = await pool.query(
+        `SELECT ${selectCols} FROM ${tableIdent} t0 WHERE t0."document_id" = $1 ORDER BY (t0."published_at" IS NOT NULL) DESC, t0."id" ASC LIMIT 1`,
+        [idOrDocId]
+      );
+      if (docRes.rows.length > 0) {
+        match = sqlRowToEntityRow(entity, docRes.rows[0]);
+      } else if (/^\d+$/.test(idOrDocId)) {
+        const pubClause = includeDrafts ? "" : ` AND t0."published_at" IS NOT NULL`;
+        const idRes = await pool.query(
+          `SELECT ${selectCols} FROM ${tableIdent} t0 WHERE t0."id" = $1${pubClause} LIMIT 1`,
+          [Number(idOrDocId)]
+        );
+        if (idRes.rows.length > 0) {
+          match = sqlRowToEntityRow(entity, idRes.rows[0]);
+        }
+      }
       if (!match) {
         return { status: 404, body: { data: null, error: { status: 404, message: "Not found" } } };
       }
@@ -940,31 +1252,99 @@ export async function handleStrapiRequest(
       return { status: 200, body: { data: projectFields(hydrated, query.fields), meta: {} } };
     }
 
-    // Collection GET with filters
+    // Collection GET: push WHERE, ORDER BY, COUNT(*), LIMIT/OFFSET into PostgreSQL
+    const pag = query.pagination || {};
+    let page = Number(pag.page || 1);
+    let pageSize = Number(pag.pageSize || pag.limit || 25);
+    if (!Number.isFinite(page) || page < 1) page = 1;
+    if (!Number.isFinite(pageSize) || pageSize < 1) pageSize = 25;
+    const offset = pag.start !== undefined ? Math.max(0, Number(pag.start) || 0) : (page - 1) * pageSize;
+    const limit = pag.start !== undefined ? Math.max(1, Number(pag.limit || 25) || 25) : pageSize;
+
+    const params: any[] = [];
+    const whereSql =
+      query.filters && typeof query.filters === "object"
+        ? compileWhereSql(entity, "t0", query.filters, params, includeDrafts, { seq: 0 })
+        : "TRUE";
+
+    if (whereSql !== null) {
+      const fullWhere = includeDrafts ? whereSql : `t0."published_at" IS NOT NULL AND (${whereSql})`;
+      const orderBySql = buildOrderBySql(entity, "t0", query.sort);
+
+      if (!includeDrafts && orderBySql !== null) {
+        const countParams = [...params];
+        const dataParams = [...params, limit, offset];
+        const [countRes, dataRes] = await Promise.all([
+          pool.query(`SELECT COUNT(*)::int AS total FROM ${tableIdent} t0 WHERE ${fullWhere}`, countParams),
+          pool.query(
+            `SELECT ${selectCols} FROM ${tableIdent} t0 WHERE ${fullWhere} ORDER BY ${orderBySql} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+            dataParams
+          ),
+        ]);
+        const total = Number(countRes.rows[0]?.total || 0);
+        const sliced = dataRes.rows.map((r) => sqlRowToEntityRow(entity, r));
+        const hydrated = await hydrateRows(entity, sliced, populateSpec, includeDrafts);
+        const projected = hydrated.map((h) => projectFields(h, query.fields));
+        return {
+          status: 200,
+          body: {
+            data: entity.singular ? projected[0] || null : projected,
+            meta: {
+              pagination: {
+                page,
+                pageSize,
+                pageCount: Math.max(1, Math.ceil(total / pageSize)),
+                total,
+              },
+            },
+          },
+        };
+      }
+
+      // Draft view (or non-SQL sort): still filter in SQL before deduping/sorting/paginating
+      const filteredRes = await pool.query(
+        `SELECT ${selectCols} FROM ${tableIdent} t0 WHERE ${fullWhere}`,
+        params
+      );
+      let rows = filteredRes.rows.map((r) => sqlRowToEntityRow(entity, r));
+      if (includeDrafts) {
+        rows = dedupeByDocumentId(rows, true);
+      }
+      rows = sortRows(entity, rows, query.sort);
+      const total = rows.length;
+      const sliced = rows.slice(offset, offset + limit);
+      const hydrated = await hydrateRows(entity, sliced, populateSpec, includeDrafts);
+      const projected = hydrated.map((h) => projectFields(h, query.fields));
+      return {
+        status: 200,
+        body: {
+          data: entity.singular ? projected[0] || null : projected,
+          meta: {
+            pagination: {
+              page,
+              pageSize,
+              pageCount: Math.max(1, Math.ceil(total / pageSize)),
+              total,
+            },
+          },
+        },
+      };
+    }
+
+    // Fallback for any unrecognized filter shape
+    const rawRows = (await db.select().from(entity.table)) as Record<string, any>[];
+    let rows = includeDrafts
+      ? dedupeByDocumentId(rawRows, true)
+      : rawRows.filter((r) => Boolean(r.publishedAt));
+
     if (query.filters && typeof query.filters === "object") {
       const ctx = await preloadFilterContext(entity, rows, query.filters, includeDrafts);
       rows = rows.filter((r) => matchesFilter(entity, r, query.filters, ctx));
     }
 
     rows = sortRows(entity, rows, query.sort);
-
     const total = rows.length;
-    const pag = query.pagination || {};
-    let page = Number(pag.page || 1);
-    let pageSize = Number(pag.pageSize || pag.limit || 25);
-    if (!Number.isFinite(page) || page < 1) page = 1;
-    if (!Number.isFinite(pageSize) || pageSize < 1) pageSize = 25;
-
-    let sliced: Record<string, any>[];
-    if (pag.start !== undefined) {
-      const start = Math.max(0, Number(pag.start) || 0);
-      const limit = Number(pag.limit || 25);
-      sliced = rows.slice(start, start + limit);
-    } else {
-      const start = (page - 1) * pageSize;
-      sliced = rows.slice(start, start + pageSize);
-    }
-
+    const sliced = rows.slice(offset, offset + limit);
     const hydrated = await hydrateRows(entity, sliced, populateSpec, includeDrafts);
     const projected = hydrated.map((h) => projectFields(h, query.fields));
 

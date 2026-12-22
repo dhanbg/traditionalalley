@@ -9,7 +9,7 @@ import { API_URL, PRODUCT_REVIEWS_API } from "@/utils/urls";
 import React, { cache } from "react";
 import Link from "next/link";
 
-export const revalidate = 60; // Cache product details for 60 seconds (ISR)
+export const revalidate = 300; // Cache product details for 5 minutes (admin writes revalidate on demand)
 export const dynamicParams = true; // Allow on-demand generation for unbuilt products
 
 // Cache product fetch per-request so generateMetadata and page share the exact same promise

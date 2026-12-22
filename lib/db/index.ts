@@ -17,9 +17,16 @@ function getConnectionString(): string {
 
 export function getPool(): Pool {
   if (!globalForDb.__taPgPool) {
-    const connectionString = getConnectionString();
+    let connectionString = getConnectionString();
     const disableSsl =
       process.env.DATABASE_SSL === "false" || connectionString.includes("sslmode=disable");
+
+    if (!disableSsl) {
+      connectionString = connectionString.replace(
+        /([?&])sslmode=(prefer|require|verify-ca)(?=&|$)/gi,
+        "$1sslmode=verify-full"
+      );
+    }
 
     const isServerless = Boolean(process.env.VERCEL);
     globalForDb.__taPgPool = new Pool({

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 import { sendStockAlertEmail, StockAlertItem } from '@/utils/email';
+import { revalidateCatalogResource } from '@/lib/cacheRevalidate';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,6 +20,7 @@ export async function POST(request: NextRequest) {
     if (res.status >= 400) {
       return NextResponse.json({ error: 'Failed to update stock', details: res.body }, { status: res.status });
     }
+    revalidateCatalogResource(isVariant && variantDocumentId ? 'product-variants' : 'products');
 
     try {
       let parsedStocks = size_stocks;

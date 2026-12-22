@@ -13,6 +13,6 @@ export async function DELETE(request, { params }) {
     return NextResponse.json(res.body, { status: res.status });
   } catch (error) {
     console.error('Shipping rate DELETE API error:', error);
-    return NextResponse.json({ error: 'Internal server error', message: error?.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

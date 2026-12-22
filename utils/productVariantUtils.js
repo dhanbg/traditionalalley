@@ -123,113 +123,121 @@ import { API_URL } from "./urls";
  * Fetch top picks items (both main products and specific variants)
  * @returns {Promise<Array>} Array of transformed products and variants for top picks
  */
-export async function fetchTopPicksItems() {
+function buildInFilter(docIds) {
+  return docIds
+    .map((id, i) => `filters[documentId][$in][${i}]=${encodeURIComponent(id)}`)
+    .join('&');
+}
+
+/**
+ * Fetch top picks metadata + items in batched queries (no N+1 fetches).
+ * @returns {Promise<{meta: object|null, items: Array}>}
+ */
+export async function fetchTopPicksData() {
   try {
-    // Fetch top picks data
     const response = await fetchDataFromApi(`/api/top-picks?${TOP_PICKS_POPULATE}`);
 
-    if (!response.data || response.data.length === 0) {
-      return [];
+    if (!response?.data || response.data.length === 0) {
+      return { meta: null, items: [] };
     }
 
     const topPicksItem = response.data[0];
-    if (!topPicksItem.isActive) {
-      return [];
+    if (!topPicksItem?.isActive) {
+      return { meta: null, items: [] };
     }
 
-    // ✅ PERFORMANCE FIX: Fetch all products in parallel instead of sequentially
-    const productFetches = [];
-    const variantFetches = [];
+    const meta = {
+      heading: topPicksItem.heading,
+      subheading: topPicksItem.subheading,
+    };
 
-    // Prepare all product fetch promises
-    if (topPicksItem.products && topPicksItem.products.length > 0) {
-      for (const product of topPicksItem.products) {
-        if (product && product.documentId) {
-          const apiEndpoint = `/api/products?filters[documentId][$eq]=${product.documentId}&${PRODUCT_POPULATE}`;
-          productFetches.push(
-            fetchDataFromApi(apiEndpoint)
-              .then(productsResponse => {
-                if (productsResponse.data && productsResponse.data.length > 0) {
-                  const rawProduct = productsResponse.data[0];
-                  const transformedProduct = transformProductForListing(rawProduct);
+    const productIds = Array.from(
+      new Set(
+        (topPicksItem.products || [])
+          .map((p) => p?.documentId)
+          .filter(Boolean)
+      )
+    );
+    const variantIds = Array.from(
+      new Set(
+        (topPicksItem.product_variants || [])
+          .map((v) => v?.documentId)
+          .filter(Boolean)
+      )
+    );
 
-                  if (transformedProduct.isActive !== false) {
-                    return {
-                      ...transformedProduct,
-                      heroImgSrc: getBestImageUrl(rawProduct.imgSrc, 'large') || transformedProduct.imgSrc,
-                      description: rawProduct.description || null,
-                      itemType: 'product',
-                      parentProductId: rawProduct.documentId,
-                      isMainProduct: true
-                    };
-                  }
-                }
-                return null;
-              })
-              .catch(error => {
-                console.error(`Error fetching main product ${product.documentId}:`, error);
-                return null;
-              })
-          );
-        }
-      }
-    }
-
-    // Prepare all variant fetch promises
-    if (topPicksItem.product_variants && topPicksItem.product_variants.length > 0) {
-      for (const variant of topPicksItem.product_variants) {
-        if (variant && variant.documentId) {
-          const variantEndpoint = `/api/product-variants?filters[documentId][$eq]=${variant.documentId}&${VARIANT_POPULATE}`;
-          variantFetches.push(
-            fetchDataFromApi(variantEndpoint)
-              .then(async variantResponse => {
-                if (variantResponse.data && variantResponse.data.length > 0) {
-                  const rawVariant = variantResponse.data[0];
-
-                  // Get the parent product for the variant
-                  if (rawVariant.product && rawVariant.product.documentId) {
-                    const parentProductEndpoint = `/api/products?filters[documentId][$eq]=${rawVariant.product.documentId}&${PRODUCT_POPULATE}`;
-                    const parentProductResponse = await fetchDataFromApi(parentProductEndpoint);
-
-                    if (parentProductResponse.data && parentProductResponse.data.length > 0) {
-                      const parentProduct = parentProductResponse.data[0];
-                      const transformedVariant = transformVariantForListing(rawVariant, parentProduct);
-
-                      if (transformedVariant.isActive !== false) {
-                        return {
-                          ...transformedVariant,
-                          heroImgSrc: getBestImageUrl(rawVariant.imgSrc, 'large') || transformedVariant.imgSrc,
-                          description: rawVariant.description || parentProduct.description || null,
-                          itemType: 'variant',
-                          parentProductId: parentProduct.documentId,
-                          isMainProduct: false
-                        };
-                      }
-                    }
-                  }
-                }
-                return null;
-              })
-              .catch(error => {
-                console.error(`Error fetching variant ${variant.documentId}:`, error);
-                return null;
-              })
-          );
-        }
-      }
-    }
-
-    // ✅ Execute all fetches in parallel
-    const [productResults, variantResults] = await Promise.all([
-      Promise.all(productFetches),
-      Promise.all(variantFetches)
+    // Fetch all referenced products and variants in 2 batched queries instead of N+1 calls
+    const [productsRes, variantsRes] = await Promise.all([
+      productIds.length > 0
+        ? fetchDataFromApi(`/api/products?${buildInFilter(productIds)}&pagination[pageSize]=${productIds.length}&${PRODUCT_POPULATE}`)
+        : Promise.resolve({ data: [] }),
+      variantIds.length > 0
+        ? fetchDataFromApi(`/api/product-variants?${buildInFilter(variantIds)}&pagination[pageSize]=${variantIds.length}&${VARIANT_POPULATE}`)
+        : Promise.resolve({ data: [] }),
     ]);
 
-    // Filter out null results and combine
-    const allItems = [
-      ...productResults.filter(item => item !== null),
-      ...variantResults.filter(item => item !== null)
-    ];
+    const productByDocId = new Map();
+    for (const rawProduct of productsRes?.data || []) {
+      if (rawProduct?.documentId) {
+        productByDocId.set(rawProduct.documentId, rawProduct);
+      }
+    }
+
+    const rawVariants = Array.isArray(variantsRes?.data) ? variantsRes.data : [];
+
+    // Fetch any parent products not already fetched above in a single batched query
+    const missingParentIds = Array.from(
+      new Set(
+        rawVariants
+          .map((v) => v?.product?.documentId)
+          .filter((docId) => docId && !productByDocId.has(docId))
+      )
+    );
+    if (missingParentIds.length > 0) {
+      const parentRes = await fetchDataFromApi(
+        `/api/products?${buildInFilter(missingParentIds)}&pagination[pageSize]=${missingParentIds.length}&${PRODUCT_POPULATE}`
+      );
+      for (const rawParent of parentRes?.data || []) {
+        if (rawParent?.documentId) {
+          productByDocId.set(rawParent.documentId, rawParent);
+        }
+      }
+    }
+
+    const allItems = [];
+
+    for (const docId of productIds) {
+      const rawProduct = productByDocId.get(docId);
+      if (!rawProduct) continue;
+      const transformedProduct = transformProductForListing(rawProduct);
+      if (transformedProduct && transformedProduct.isActive !== false) {
+        allItems.push({
+          ...transformedProduct,
+          heroImgSrc: getBestImageUrl(rawProduct.imgSrc, 'large') || transformedProduct.imgSrc,
+          description: rawProduct.description || null,
+          itemType: 'product',
+          parentProductId: rawProduct.documentId,
+          isMainProduct: true
+        });
+      }
+    }
+
+    for (const rawVariant of rawVariants) {
+      const parentDocId = rawVariant?.product?.documentId;
+      const parentProduct = parentDocId ? productByDocId.get(parentDocId) : null;
+      if (!parentProduct) continue;
+      const transformedVariant = transformVariantForListing(rawVariant, parentProduct);
+      if (transformedVariant && transformedVariant.isActive !== false) {
+        allItems.push({
+          ...transformedVariant,
+          heroImgSrc: getBestImageUrl(rawVariant.imgSrc, 'large') || transformedVariant.imgSrc,
+          description: rawVariant.description || parentProduct.description || null,
+          itemType: 'variant',
+          parentProductId: parentProduct.documentId,
+          isMainProduct: false
+        });
+      }
+    }
 
     // Sort by updatedAt descending (latest updated first)
     allItems.sort((a, b) => {
@@ -238,11 +246,16 @@ export async function fetchTopPicksItems() {
       return dateB - dateA;
     });
 
-    return allItems;
+    return { meta, items: allItems };
   } catch (error) {
     console.error('Error fetching top picks items:', error);
-    return [];
+    return { meta: null, items: [] };
   }
+}
+
+export async function fetchTopPicksItems() {
+  const { items } = await fetchTopPicksData();
+  return items;
 }
 
 /**

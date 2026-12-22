@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 60;
+export const revalidate = 900;
 
 export async function GET(request) {
   try {
@@ -26,15 +26,15 @@ export async function GET(request) {
     const res = await handleStrapiRequest('GET', `/api/hero-slides?${params.toString()}`);
     return NextResponse.json(res.body, {
       status: res.status,
-      headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
-      },
+      headers: res.status < 400
+        ? { 'Cache-Control': 'public, s-maxage=900, stale-while-revalidate=3600' }
+        : { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
     console.error('Error fetching hero slides:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch hero slides', details: error?.message },
-      { status: 500 }
+      { error: 'Failed to fetch hero slides' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }
