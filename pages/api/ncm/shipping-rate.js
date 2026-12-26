@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     console.log('NCM API response:', response);
     
     // Extract charge from NCM API response
-    const baseCharge = response.charge || response.charges?.charge || '0.00';
+    const baseCharge = response.charge ?? response.charges?.charge ?? '0.00';
     
     // Return the base charge directly without surcharge
     res.status(200).json({ 
@@ -35,7 +35,8 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error('NCM Shipping Rate API Error:', error);
-    res.status(500).json({ 
+    const statusCode = error.status >= 400 && error.status < 600 ? error.status : 500;
+    res.status(statusCode).json({ 
       success: false, 
       error: 'Failed to fetch shipping rates',
       details: error.message 

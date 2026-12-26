@@ -3,19 +3,21 @@
  * Provides functionality to interact with NCM's logistics API
  */
 
-const NCM_BASE_URL = process.env.NCM_API_BASE_URL || 'https://portal.nepalcanmove.com/api/v1';
+function getNCMBaseUrl() {
+  return (process.env.NCM_API_BASE_URL || 'https://portal.nepalcanmove.com/api/v1').replace(/\/+$/, '');
+}
 
 /**
  * Make authenticated request to NCM API
  */
 async function makeNCMRequest(endpoint, options = {}) {
-  const token = process.env.NCM_API_TOKEN;
+  const token = process.env.NCM_API_TOKEN?.trim();
   
   if (!token) {
     throw new Error('NCM API token not configured');
   }
 
-  const url = `${NCM_BASE_URL}${endpoint}`;
+  const url = `${getNCMBaseUrl()}${endpoint}`;
   const headers = {
     'Authorization': `Token ${token}`,
     'Content-Type': 'application/json',
@@ -29,8 +31,10 @@ async function makeNCMRequest(endpoint, options = {}) {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(`NCM API Error (${response.status}): ${JSON.stringify(errorData)}`);
+      const errorText = await response.text().catch(() => '');
+      const error = new Error(`NCM API Error (${response.status}): ${errorText}`);
+      error.status = response.status;
+      throw error;
     }
 
     return await response.json();
@@ -114,30 +118,24 @@ export async function getAvailableBranches() {
   }
 }
 
+const VALID_NCM_DELIVERY_TYPES = new Set(['Send', 'Pickup/Collect', 'D2B', 'B2B']);
+
 /**
  * Calculate delivery charges between branches
  */
 export async function getDeliveryCharges(fromBranch, toBranch, type = 'Pickup') {
   try {
-    // Use direct API call without authentication (like branchlist endpoint)
-    const url = `https://portal.nepalcanmove.com/api/v1/shipping-rate?creation=${encodeURIComponent(fromBranch)}&destination=${encodeURIComponent(toBranch)}&type=${encodeURIComponent(type)}/Collect`;
-    
-    console.log('NCM Shipping Rate URL:', url);
-    
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
+    const creation = String(fromBranch).trim();
+    const destination = String(toBranch).trim();
+    const rawType = String(type || 'Pickup').trim();
+    const normalizedType = VALID_NCM_DELIVERY_TYPES.has(rawType) ? rawType : `${rawType}/Collect`;
+    const encodedType = normalizedType
+      .split('/')
+      .map(part => encodeURIComponent(part))
+      .join('/');
+    const endpoint = `/shipping-rate?creation=${encodeURIComponent(creation)}&destination=${encodeURIComponent(destination)}&type=${encodedType}`;
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('NCM API Error Response:', response.status, errorText);
-      throw new Error(`NCM API Error (${response.status}): ${errorText}`);
-    }
-
-    const data = await response.json();
+    const data = await makeNCMRequest(endpoint, { method: 'GET' });
     console.log('NCM Shipping Rate Response:', data);
     
     return data;
