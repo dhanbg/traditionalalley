@@ -17,6 +17,8 @@ interface NPSPaymentFormProps {
 
 type MainCategory = 'KHALTI' | 'BANKS' | 'CARDS' | 'OTHER';
 
+const UNAVAILABLE_NPS_INSTRUMENT_CODES = new Set<string>(['KHALTIG']);
+
 export default function NPSPaymentForm({
   amount,
   onSuccess,
@@ -32,8 +34,9 @@ export default function NPSPaymentForm({
   const [isLoading, setIsLoading] = useState(false);
 
   // Categorization states
-  const [selectedCategory, setSelectedCategory] = useState<MainCategory>('KHALTI');
-  const [selectedInstrument, setSelectedInstrument] = useState<string>('KHALTIG');
+  const [selectedCategory, setSelectedCategory] = useState<MainCategory>('CARDS');
+  const [selectedInstrument, setSelectedInstrument] = useState<string>('NICCARD');
+  const isInstrumentUnavailable = UNAVAILABLE_NPS_INSTRUMENT_CODES.has(selectedInstrument);
 
   // Instruments categorized per user requirement:
   // 1. Khalti
@@ -96,6 +99,10 @@ export default function NPSPaymentForm({
   };
 
   const handlePayment = async () => {
+    if (UNAVAILABLE_NPS_INSTRUMENT_CODES.has(selectedInstrument)) {
+      onError({ message: 'Khalti is temporarily unavailable on the NPS gateway.' });
+      return;
+    }
     const isAdmin =
       session?.user?.role === 'admin' ||
       session?.user?.email === 'gurungvaaiii@gmail.com' ||
@@ -181,15 +188,15 @@ export default function NPSPaymentForm({
             gap: '8px',
           }}
         >
-          {/* 1. Khalti */}
+          {/* 1. Card Payments */}
           <button
             type="button"
-            onClick={() => handleCategorySelect('KHALTI')}
+            onClick={() => handleCategorySelect('CARDS')}
             style={{
               padding: '10px 8px',
               borderRadius: '8px',
-              border: selectedCategory === 'KHALTI' ? '2px solid #5c2d91' : '1px solid #e0e0e0',
-              background: selectedCategory === 'KHALTI' ? 'rgba(92, 45, 145, 0.08)' : 'var(--checkout-card-bg, #ffffff)',
+              border: selectedCategory === 'CARDS' ? '2px solid #1976d2' : '1px solid #e0e0e0',
+              background: selectedCategory === 'CARDS' ? 'rgba(25, 118, 210, 0.08)' : 'var(--checkout-card-bg, #ffffff)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -197,16 +204,16 @@ export default function NPSPaymentForm({
               gap: '6px',
               cursor: 'pointer',
               transition: 'all 0.2s ease',
-              boxShadow: selectedCategory === 'KHALTI' ? '0 2px 8px rgba(92, 45, 145, 0.2)' : 'none',
+              boxShadow: selectedCategory === 'CARDS' ? '0 2px 8px rgba(25, 118, 210, 0.2)' : 'none',
             }}
           >
             <img
-              src={khaltiInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202607281527S.png'}
-              alt="Khalti"
+              src={cardInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202304261129S76.png'}
+              alt="Cards"
               style={{ height: '22px', maxWidth: '65px', objectFit: 'contain' }}
             />
-            <span style={{ fontSize: '11px', fontWeight: '600', color: selectedCategory === 'KHALTI' ? '#5c2d91' : '#424242' }}>
-              Khalti
+            <span style={{ fontSize: '11px', fontWeight: '600', color: selectedCategory === 'CARDS' ? '#1976d2' : '#424242' }}>
+              Cards
             </span>
           </button>
 
@@ -239,36 +246,7 @@ export default function NPSPaymentForm({
             </span>
           </button>
 
-          {/* 3. Card Payments */}
-          <button
-            type="button"
-            onClick={() => handleCategorySelect('CARDS')}
-            style={{
-              padding: '10px 8px',
-              borderRadius: '8px',
-              border: selectedCategory === 'CARDS' ? '2px solid #1976d2' : '1px solid #e0e0e0',
-              background: selectedCategory === 'CARDS' ? 'rgba(25, 118, 210, 0.08)' : 'var(--checkout-card-bg, #ffffff)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: selectedCategory === 'CARDS' ? '0 2px 8px rgba(25, 118, 210, 0.2)' : 'none',
-            }}
-          >
-            <img
-              src={cardInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202304261129S76.png'}
-              alt="Cards"
-              style={{ height: '22px', maxWidth: '65px', objectFit: 'contain' }}
-            />
-            <span style={{ fontSize: '11px', fontWeight: '600', color: selectedCategory === 'CARDS' ? '#1976d2' : '#424242' }}>
-              Cards
-            </span>
-          </button>
-
-          {/* 4. Other */}
+          {/* 3. Other */}
           <button
             type="button"
             onClick={() => handleCategorySelect('OTHER')}
@@ -297,6 +275,38 @@ export default function NPSPaymentForm({
               Other
             </span>
           </button>
+
+          {/* 4. Khalti (temporarily unavailable on NPS gateway) */}
+          <button
+            type="button"
+            onClick={() => handleCategorySelect('KHALTI')}
+            style={{
+              padding: '10px 8px',
+              borderRadius: '8px',
+              border: selectedCategory === 'KHALTI' ? '2px solid #d32f2f' : '1px solid #e0e0e0',
+              background: selectedCategory === 'KHALTI' ? 'rgba(211, 47, 47, 0.06)' : 'var(--checkout-card-bg, #ffffff)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+              opacity: 0.72,
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <img
+              src={khaltiInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202607281527S.png'}
+              alt="Khalti"
+              style={{ height: '22px', maxWidth: '65px', objectFit: 'contain' }}
+            />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: '600', color: selectedCategory === 'KHALTI' ? '#d32f2f' : '#424242' }}>
+              <span>Khalti</span>
+              <span style={{ fontSize: '8px', fontWeight: 700, textTransform: 'uppercase', padding: '1px 4px', borderRadius: '4px', background: 'rgba(211, 47, 47, 0.14)', color: '#c62828' }}>
+                Off
+              </span>
+            </span>
+          </button>
         </div>
       </div>
 
@@ -312,15 +322,22 @@ export default function NPSPaymentForm({
       >
         {/* Khalti Panel */}
         {selectedCategory === 'KHALTI' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '6px' }}>
-            <img
-              src={khaltiInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202607281527S.png'}
-              alt="Khalti"
-              style={{ width: '40px', height: '40px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '4px', border: '1px solid #eee' }}
-            />
-            <div>
-              <div style={{ fontWeight: '600', fontSize: '13px', color: '#212121' }}>Khalti Digital Wallet</div>
-              <div style={{ fontSize: '11px', color: '#757575' }}>Pay directly using your Khalti account or wallet MPIN</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', opacity: 0.72 }}>
+              <img
+                src={khaltiInstrument?.LogoUrl || 'https://apigateway.nepalpayment.com/UploadedImages/PaymentInstitution/LogoUrl-202607281527S.png'}
+                alt="Khalti"
+                style={{ width: '40px', height: '40px', objectFit: 'contain', background: '#fff', borderRadius: '6px', padding: '4px', border: '1px solid #eee' }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: '600', fontSize: '13px', color: '#212121' }}>Khalti Digital Wallet</span>
+                <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', padding: '2px 7px', borderRadius: '999px', background: 'rgba(211, 47, 47, 0.14)', color: '#c62828' }}>
+                  Unavailable
+                </span>
+              </div>
+            </div>
+            <div style={{ padding: '8px 10px', borderRadius: '6px', background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(217, 119, 6, 0.35)', fontSize: '11.5px', color: '#78350f', lineHeight: 1.4 }}>
+              Temporarily unavailable on NPS gateway.
             </div>
           </div>
         )}
@@ -445,14 +462,18 @@ export default function NPSPaymentForm({
 
       <button
         onClick={handlePayment}
-        disabled={isLoading || disabled}
+        disabled={isLoading || disabled || isInstrumentUnavailable}
         className="tf-btn btn-fill animate-hover-btn radius-3 justify-content-center fw-6"
         style={{
-          opacity: disabled ? 0.6 : 1,
-          cursor: disabled ? 'not-allowed' : 'pointer',
+          opacity: disabled || isInstrumentUnavailable ? 0.6 : 1,
+          cursor: disabled || isInstrumentUnavailable ? 'not-allowed' : 'pointer',
         }}
       >
-        {isLoading ? "Processing..." : `Pay Rs.${amount}`}
+        {isLoading
+          ? "Processing..."
+          : isInstrumentUnavailable
+            ? "Khalti temporarily unavailable"
+            : `Pay Rs.${amount}`}
       </button>
     </div>
   );
