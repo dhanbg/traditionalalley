@@ -3031,3 +3031,15 @@ button.ta-footer-faq-q {
   border: 1px solid rgba(20, 17, 15, 0.24);
 }
 
+/* Prevent iOS Safari / Chrome on iOS auto-zoom on focus for all inputs
+   (checkout, shipping search, auth, search modal, newsletter, and admin)
+   while preserving user pinch-to-zoom accessibility. */
+@media (max-width: 768px), (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+
