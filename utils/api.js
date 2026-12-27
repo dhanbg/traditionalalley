@@ -1,4 +1,4 @@
-import { API_URL, INTERNAL_API_URL, getStrapiInternalUrl, STRAPI_API_TOKEN, PRODUCTS_API, COLLECTIONS_API } from "./urls"
+import { API_URL, getStrapiInternalUrl, PRODUCTS_API, COLLECTIONS_API } from "./urls"
 import { generateLocalTimestamp } from './timezone';
 
 let memoryCollections = null;
@@ -352,13 +352,9 @@ export const fetchDataFromApi = async (endpoint) => {
     }
   }
 
-  const serverToken = isServer ? (STRAPI_API_TOKEN || process.env.STRAPI_API_TOKEN || process.env.STRAPI_TOKEN || '') : '';
-
   const options = {
     method: "GET",
-    headers: {
-      ...(serverToken ? { Authorization: `Bearer ${serverToken}` } : {}),
-    },
+    headers: {},
   };
 
   try {
@@ -475,10 +471,8 @@ export const createData = async (endpoint, data) => {
     return dbRes.body;
   }
 
-  const isRoute = isNextApiRoute(endpoint);
   const headers = {
     "Content-Type": "application/json",
-    ...(STRAPI_API_TOKEN && (typeof window === 'undefined' || !isRoute) ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
   };
   const options = {
     method: "POST",
@@ -520,7 +514,6 @@ export const updateData = async (endpoint, data) => {
   }
 
   const fetchUrl = getFetchUrl(endpoint);
-  const isRoute = isNextApiRoute(endpoint);
   
   // Cloudflare WAF blocks raw PUT/PATCH requests (403 Forbidden).
   // We send a POST request with X-HTTP-Method-Override: PUT headers.
@@ -529,7 +522,6 @@ export const updateData = async (endpoint, data) => {
     "X-HTTP-Method-Override": "PUT",
     "X-Method-Override": "PUT",
     "X-HTTP-Method": "PUT",
-    ...(STRAPI_API_TOKEN && (typeof window === 'undefined' || !isRoute) ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
   };
   const options = {
     method: "POST",
@@ -565,7 +557,6 @@ export const updateData = async (endpoint, data) => {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                ...(STRAPI_API_TOKEN && typeof window === 'undefined' ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
               },
               body: JSON.stringify({
                 documentId: bagDocumentId,
@@ -584,7 +575,6 @@ export const updateData = async (endpoint, data) => {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                ...(STRAPI_API_TOKEN && typeof window === 'undefined' ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
               },
               body: JSON.stringify({
                 documentId: bagDocumentId,
@@ -609,7 +599,6 @@ export const updateData = async (endpoint, data) => {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              ...(STRAPI_API_TOKEN && typeof window === 'undefined' ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
             },
             body: JSON.stringify({
               documentId: prodDocumentId,
@@ -683,7 +672,6 @@ export const deleteData = async (endpoint) => {
     }
 
     // Standard DELETE via POST method override
-    const isRoute = isNextApiRoute(cleanEndpoint);
     const options = {
       method: "POST",
       headers: {
@@ -691,7 +679,6 @@ export const deleteData = async (endpoint) => {
         "X-HTTP-Method-Override": "DELETE",
         "X-Method-Override": "DELETE",
         "X-HTTP-Method": "DELETE",
-        ...(STRAPI_API_TOKEN && (typeof window === 'undefined' || !isRoute) ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
       },
     };
 
@@ -1161,12 +1148,10 @@ export const updateProductStock = async (purchasedProducts) => {
 export const createOrderRecord = async (orderData, userId) => {
   try {
     const fetchUrl = getFetchUrl('/api/user-orders');
-    const isRoute = isNextApiRoute('/api/user-orders');
     const response = await fetch(fetchUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(STRAPI_API_TOKEN && (typeof window === 'undefined' || !isRoute) ? { Authorization: `Bearer ${STRAPI_API_TOKEN}` } : {}),
       },
       body: JSON.stringify({
         data: {

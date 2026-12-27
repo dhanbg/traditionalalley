@@ -23,10 +23,25 @@ export async function GET(request: NextRequest) {
       ? or(ilike(files.name, `%${q}%`), ilike(files.url, `%${q}%`), ilike(files.mime, `%${q}%`))
       : undefined;
 
+    const fileCols = {
+      id: files.id,
+      documentId: files.documentId,
+      name: files.name,
+      hash: files.hash,
+      ext: files.ext,
+      mime: files.mime,
+      size: files.size,
+      url: files.url,
+      provider: files.provider,
+      width: files.width,
+      height: files.height,
+      createdAt: files.createdAt,
+    };
+
     const [rows, countRows] = await Promise.all([
       whereClause
-        ? db.select().from(files).where(whereClause).orderBy(desc(files.id)).limit(pageSize).offset(offset)
-        : db.select().from(files).orderBy(desc(files.id)).limit(pageSize).offset(offset),
+        ? db.select(fileCols).from(files).where(whereClause).orderBy(desc(files.id)).limit(pageSize).offset(offset)
+        : db.select(fileCols).from(files).orderBy(desc(files.id)).limit(pageSize).offset(offset),
       whereClause
         ? db.select({ count: sql<number>`count(*)` }).from(files).where(whereClause)
         : db.select({ count: sql<number>`count(*)` }).from(files),
@@ -78,7 +93,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No files provided" }, { status: 400 });
     }
 
-    const uploaded = [];
+    const uploaded: Array<{
+      id: number;
+      documentId: string | null;
+      name: string | null;
+      hash: string | null;
+      ext: string | null;
+      mime: string | null;
+      size: number;
+      url: string | null;
+      provider: string | null;
+      createdAt: string | Date | null;
+    }> = [];
     for (const entry of uploadList) {
       if (!entry || typeof entry === "string") continue;
       const buf = Buffer.from(await entry.arrayBuffer());

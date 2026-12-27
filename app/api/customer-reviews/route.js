@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 300;
 
 export async function GET(request) {
   try {

@@ -178,7 +178,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://admin.traditionalalley.com.np';
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://traditionalalley.com.np';
 
     const isDateInRange = (dStr?: string | null) => {
       if (!dStr) return false;

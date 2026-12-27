@@ -2,26 +2,14 @@
  * Deterministic resolution of the server-side Strapi API Token.
  * Evaluates strictly on the server; guaranteed empty in browser runtimes.
  */
-export const getStrapiToken = () => {
-  if (typeof window !== 'undefined') {
-    return '';
-  }
-  return (
-    process.env.STRAPI_API_TOKEN ||
-    process.env.strapi_api_token ||
-    process.env.STRAPI_TOKEN ||
-    process.env.strapi_token ||
-    process.env.NEXT_PUBLIC_STRAPI_API_TOKEN ||
-    ''
-  );
-};
+export const getStrapiToken = () => '';
 
-export const STRAPI_API_TOKEN = getStrapiToken();
+export const STRAPI_API_TOKEN = '';
 
-// Explicit public URL for browser images and client-side fetch, hardcoded fallback to ensure production availability
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== "undefined") 
-  ? process.env.NEXT_PUBLIC_API_URL 
-  : "https://admin.traditionalalley.com.np";
+// Public base URL fallback (all media now lives on Cloudflare R2 with absolute URLs; APIs run on Next.js + Neon)
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== "undefined")
+  ? process.env.NEXT_PUBLIC_API_URL
+  : "https://traditionalalley.com.np";
 
 export const getStrapiInternalUrl = () => {
   if (process.env.STRAPI_INTERNAL_URL && process.env.STRAPI_INTERNAL_URL !== "undefined") {
@@ -30,10 +18,7 @@ export const getStrapiInternalUrl = () => {
   if (process.env.STRAPI_URL && process.env.STRAPI_URL !== "undefined") {
     return process.env.STRAPI_URL;
   }
-  if (process.env.NODE_ENV === 'production') {
-    return "https://admin.traditionalalley.com.np";
-  }
-  return "http://localhost:1337";
+  return API_URL;
 };
 
 export const INTERNAL_API_URL = getStrapiInternalUrl();
