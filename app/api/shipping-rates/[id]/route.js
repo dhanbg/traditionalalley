@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function DELETE(request, { params }) {
+  const gate = await requireAdmin();
+  if (!gate.authorized) return gate.response;
   try {
     const resolvedParams = await params;
     const id = resolvedParams?.id;

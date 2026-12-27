@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,6 +37,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const gate = await requireAdmin();
+  if (!gate.authorized) return gate.response;
   try {
     const body = await request.json();
     const res = await handleStrapiRequest('POST', '/api/shipping-rates', body);
@@ -47,6 +50,8 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  const gate = await requireAdmin();
+  if (!gate.authorized) return gate.response;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id') || searchParams.get('documentId');

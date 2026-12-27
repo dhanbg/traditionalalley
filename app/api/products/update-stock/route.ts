@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { handleStrapiRequest } from '@/lib/db/strapiCompat';
 import { sendStockAlertEmail, StockAlertItem } from '@/utils/email';
 import { revalidateCatalogResource } from '@/lib/cacheRevalidate';
+import { isValidDocumentId } from '@/lib/sanitizeUser';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,12 +12,35 @@ export async function POST(request: NextRequest) {
     const isVariant = body.isVariant || body.data?.isVariant;
     const variantDocumentId = body.variantDocumentId || body.data?.variantDocumentId;
 
+    const targetId = isVariant && variantDocumentId ? variantDocumentId : documentId;
+    if (!isValidDocumentId(targetId)) {
+      return NextResponse.json({ error: 'Invalid or missing documentId' }, { status: 400 });
+    }
+
+    let parsedInput = size_stocks;
+    if (typeof parsedInput === 'string') {
+      try {
+        parsedInput = JSON.parse(parsedInput);
+      } catch {
+        return NextResponse.json({ error: 'Invalid size_stocks format' }, { status: 400 });
+      }
+    }
+    if (!parsedInput || typeof parsedInput !== 'object' || Array.isArray(parsedInput)) {
+      return NextResponse.json({ error: 'size_stocks must be an object' }, { status: 400 });
+    }
+    for (const val of Object.values(parsedInput)) {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+        return NextResponse.json({ error: 'size_stocks quantities must be non-negative integers' }, { status: 400 });
+      }
+    }
+
     const targetEndpoint =
       isVariant && variantDocumentId
         ? `/api/product-variants/${encodeURIComponent(variantDocumentId)}`
         : `/api/products/${encodeURIComponent(documentId)}`;
 
-    const res = await handleStrapiRequest('PUT', targetEndpoint, { data: { size_stocks } });
+    const res = await handleStrapiRequest('PUT', targetEndpoint, { data: { size_stocks: parsedInput } });
     if (res.status >= 400) {
       return NextResponse.json({ error: 'Failed to update stock', details: res.body }, { status: res.status });
     }

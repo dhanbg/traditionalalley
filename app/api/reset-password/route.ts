@@ -47,13 +47,10 @@ export async function POST(request: NextRequest) {
   const requestId = Math.random().toString(36).substr(2, 9);
   
   try {
-    console.log(`🔐 [${requestId}] Reset Password: Starting request`);
-    
     const { email: rawEmail, resetToken, newPassword } = await request.json();
     const email = String(rawEmail || "").trim().toLowerCase();
     
     if (!email || !resetToken || !newPassword) {
-      console.log(`❌ [${requestId}] Reset Password: Missing required fields`);
       return NextResponse.json(
         { error: "Email, reset token, and new password are required", requestId },
         { status: 400 }
@@ -61,14 +58,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (String(newPassword).length < MIN_PASSWORD_LENGTH) {
-      console.log(`❌ [${requestId}] Reset Password: Password too short`);
       return NextResponse.json(
         { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`, requestId },
         { status: 400 }
       );
     }
-
-    console.log(`📧 [${requestId}] Reset Password: Processing password reset for email - ${email}`);
 
     // Find user by email (get the most recent one)
     const userResponse = await fetchDataFromApi(
@@ -76,19 +70,16 @@ export async function POST(request: NextRequest) {
     );
 
     if (!userResponse?.data || userResponse.data.length === 0) {
-      console.log(`❌ [${requestId}] Reset Password: User not found with email - ${email}`);
       return NextResponse.json(
         { error: "User not found", requestId },
         { status: 404 }
       );
     }
 
-    const user = userResponse.data[0]; // Most recent user
-    console.log(`✅ [${requestId}] Reset Password: User found - ${user.firstName} ${user.lastName}`);
+    const user = userResponse.data[0];
 
     // Check if reset token matches
-    if (user.resetToken !== resetToken) {
-      console.log(`❌ [${requestId}] Reset Password: Invalid reset token`);
+    if (!user.resetToken || user.resetToken !== resetToken) {
       return NextResponse.json(
         { error: "Invalid or expired reset token", requestId },
         { status: 400 }
@@ -100,22 +91,17 @@ export async function POST(request: NextRequest) {
     const resetTokenExpiry = new Date(user.resetTokenExpiry);
     
     if (now > resetTokenExpiry) {
-      console.log(`❌ [${requestId}] Reset Password: Reset token has expired`);
       return NextResponse.json(
         { error: "Reset token has expired. Please start the password reset process again.", requestId },
         { status: 400 }
       );
     }
 
-    console.log(`✅ [${requestId}] Reset Password: Reset token verified successfully for ${email}`);
-
     // Sync to Neon Auth first so we don't clear resetToken if syncing fails
     await syncPasswordToNeonAuth(email, String(newPassword));
-    console.log(`🔄 [${requestId}] Reset Password: Synced Neon Auth credentials (if present)`);
 
     // Hash the new password
     const hashedPassword = await bcrypt.hash(String(newPassword), 10);
-    console.log(`🔒 [${requestId}] Reset Password: Password hashed`);
 
     // Update user with new password and clear reset token
     const updatePayload = {
@@ -126,8 +112,7 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    const updatedUser = await updateData(`/api/user-data/${user.documentId}`, updatePayload);
-    console.log(`✅ [${requestId}] Reset Password: Password updated successfully for ${email}`);
+    await updateData(`/api/user-data/${user.documentId}`, updatePayload);
 
     return NextResponse.json({
       message: "Password reset successfully. You can now login with your new password.",

@@ -1828,7 +1828,7 @@ const DHLShippingForm = ({ onRateCalculated, onShipmentCreated, initialPackages 
                 width: '100%',
                 marginTop: '2rem'
               }}>
-                {rates && rates.length > 0 && (
+                {!isCheckoutMode && rates && rates.length > 0 && (
                   <button
                     onClick={createShipment}
                     style={{

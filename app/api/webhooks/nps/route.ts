@@ -52,13 +52,9 @@ function generateLocalTimestamp(): string {
 
 export async function GET(request: NextRequest) {
   try {
-    console.log('=== NPS WEBHOOK RECEIVED ===');
-    
     const { searchParams } = new URL(request.url);
     const MerchantTxnId = searchParams.get('MerchantTxnId');
     const GatewayTxnId = searchParams.get('GatewayTxnId');
-
-    console.log('Query params:', { MerchantTxnId, GatewayTxnId });
 
     // Validate required parameters
     if (!MerchantTxnId || !GatewayTxnId) {
@@ -72,10 +68,7 @@ export async function GET(request: NextRequest) {
     const merchantTxnId = MerchantTxnId;
     const gatewayTxnId = GatewayTxnId;
 
-    console.log(`Processing webhook for merchant transaction: ${merchantTxnId}, gateway transaction: ${gatewayTxnId}`);
-
     // STEP 1: Verify transaction status with NPS
-    console.log('=== VERIFYING TRANSACTION WITH NPS ===');
     const statusRequest: CheckTransactionStatusRequest = {
       MerchantId: npsConfig.merchantId,
       MerchantName: npsConfig.merchantName,
@@ -88,10 +81,8 @@ export async function GET(request: NextRequest) {
       statusRequest
     );
 
-    console.log('NPS Transaction verification response:', statusResponse.data);
-
     if (statusResponse.data.code !== "0") {
-      console.error('Transaction verification failed with NPS:', statusResponse.data);
+      console.error('Transaction verification failed with NPS:', { code: statusResponse.data.code, message: statusResponse.data.message });
       return new Response('Transaction verification failed', { 
         status: 400,
         headers: { 'Content-Type': 'text/plain' }
@@ -99,15 +90,8 @@ export async function GET(request: NextRequest) {
     }
 
     const transactionData = statusResponse.data.data;
-    console.log('✅ Transaction verified with NPS:', {
-      status: transactionData.Status,
-      amount: transactionData.Amount,
-      gatewayRef: transactionData.GatewayReferenceNo
-    });
 
     // STEP 2: Find the user who made this payment by searching user bags
-    console.log('=== FINDING USER BY PAYMENT ===');
-    console.log('Searching for payment with merchant transaction ID:', merchantTxnId);
     
     try {
       // Search for user bags that contain this payment
@@ -187,8 +171,6 @@ export async function GET(request: NextRequest) {
       };
 
       await updateUserBagWithPayment(targetUserBag.documentId, paymentData);
-      
-      console.log('✅ Webhook payment data saved successfully:', paymentData);
 
     } catch (dbError: any) {
       console.error('⚠️ Database error during webhook processing:', dbError);

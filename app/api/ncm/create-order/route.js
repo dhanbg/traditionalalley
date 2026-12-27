@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/adminAuth';
 
 export async function POST(request) {
+  const gate = await requireAdmin();
+  if (!gate.authorized) return gate.response;
   try {
     const body = await request.json();
     

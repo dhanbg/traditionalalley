@@ -77,7 +77,6 @@ const sendOTPEmail = async (email: string, otp: string, firstName: string) => {
   
   try {
     const result = await Promise.race([emailPromise, timeoutPromise]) as any;
-    console.log('✅ Email sent successfully:', result.messageId);
     return result;
   } catch (error) {
     console.error('❌ Failed to send email:', error);
@@ -89,8 +88,6 @@ export async function POST(request: NextRequest) {
   const requestId = Math.random().toString(36).substr(2, 9);
   
   try {
-    console.log(`🚀 [${requestId}] Send OTP: Starting request`);
-    
     // Parse JSON with error handling
     let body;
     try {
@@ -104,7 +101,6 @@ export async function POST(request: NextRequest) {
     }
     
     const { email, firstName, lastName } = body;
-    console.log(`📝 [${requestId}] Send OTP: Parsed data - email: ${email}, firstName: ${firstName}, lastName: ${lastName}`);
     
     if (!email || !firstName || !lastName) {
       return NextResponse.json(
@@ -133,8 +129,6 @@ export async function POST(request: NextRequest) {
     const otpExpiry = new Date();
     otpExpiry.setMinutes(otpExpiry.getMinutes() + 10); // OTP expires in 10 minutes
     
-    console.log(`🔢 [${requestId}] Send OTP: Generated OTP for ${email}`);
-    
     // Store OTP in database (create or update user record)
     let userData;
     if (existingUser?.data && existingUser.data.length > 0) {
@@ -152,7 +146,6 @@ export async function POST(request: NextRequest) {
       // Update user record
       const { updateData } = await import("@/utils/api");
       await updateData(`/api/user-data/${userDocumentId}`, userData);
-      console.log(`🔄 [${requestId}] Send OTP: Updated existing user with new OTP`);
     } else {
       // Create new user record with OTP (without password yet)
       userData = {
@@ -168,13 +161,11 @@ export async function POST(request: NextRequest) {
       };
       
       await createData("/api/user-data", userData);
-      console.log(`✨ [${requestId}] Send OTP: Created new user record with OTP`);
     }
     
     // Send OTP email
     try {
       await sendOTPEmail(email, otp, firstName);
-      console.log(`📧 [${requestId}] Send OTP: Email sent successfully to ${email}`);
     } catch (emailError) {
       console.error(`❌ [${requestId}] Send OTP: Email sending failed:`, emailError);
       return NextResponse.json(

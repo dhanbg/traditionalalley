@@ -64,13 +64,9 @@ export async function POST(request: NextRequest) {
   const requestId = Math.random().toString(36).substr(2, 9);
   
   try {
-    console.log(`🚀 [${requestId}] Verify OTP: Starting request`);
-    
     const body = await request.json();
-    const { email, otp, password, confirmPassword } = body;
-    
-    console.log(`📧 [${requestId}] Verify OTP: Email received: ${email}`);
-    console.log(`🔢 [${requestId}] Verify OTP: OTP received: ${otp}`);
+    const { email: rawEmail, otp, password, confirmPassword } = body;
+    const email = String(rawEmail || "").trim().toLowerCase();
     
     // Basic validation
     if (!email || !otp) {
@@ -107,33 +103,18 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // Find user by email (get the most recent record)
-    const searchUrl = `/api/user-data?filters[email][$containsi]=${email}&publicationState=preview&sort[0]=createdAt:desc`;
-    console.log(`🔍 [${requestId}] Verify OTP: Searching for user with URL: ${searchUrl}`);
-    
+    // Find user by exact email (case-insensitive, most recent record)
+    const searchUrl = `/api/user-data?filters[email][$eqi]=${encodeURIComponent(email)}&publicationState=preview&sort[0]=createdAt:desc`;
     const userResponse = await fetchDataFromApi(searchUrl);
-    
-    console.log(`📊 [${requestId}] Verify OTP: User search response:`, JSON.stringify(userResponse, null, 2));
-    
+
     if (!userResponse?.data || userResponse.data.length === 0) {
-      console.log(`❌ [${requestId}] Verify OTP: No user found for email: ${email}`);
       return NextResponse.json(
         { error: "User not found. Please request a new OTP." },
         { status: 404 }
       );
     }
-    
+
     const user = userResponse.data[0];
-    console.log(`👤 [${requestId}] Verify OTP: User found:`, JSON.stringify({
-      id: user.id,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      hasOtp: !!user.otp,
-      otpValue: user.otp,
-      otpExpiry: user.otpExpiry,
-      isEmailVerified: user.isEmailVerified
-    }, null, 2));
     
     // Check if user is already verified
     if (user.isEmailVerified) {
@@ -145,7 +126,6 @@ export async function POST(request: NextRequest) {
     
     // Verify OTP
     if (!user.otp || user.otp !== otp) {
-      console.log(`❌ [${requestId}] Verify OTP: OTP mismatch. Expected: ${user.otp}, Received: ${otp}`);
       return NextResponse.json(
         { error: "Invalid OTP" },
         { status: 400 }
@@ -156,16 +136,12 @@ export async function POST(request: NextRequest) {
     const otpExpiry = new Date(user.otpExpiry);
     const now = new Date();
     
-    console.log(`⏰ [${requestId}] Verify OTP: OTP expiry check - Now: ${now.toISOString()}, Expiry: ${otpExpiry.toISOString()}, Valid: ${now <= otpExpiry}`);
-    
     if (now > otpExpiry) {
       return NextResponse.json(
         { error: "OTP has expired. Please request a new one." },
         { status: 400 }
       );
     }
-    
-    console.log(`✅ [${requestId}] Verify OTP: OTP verified for ${email}`);
     
     // After OTP is verified and you have the plain password from the user:
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -179,8 +155,7 @@ export async function POST(request: NextRequest) {
       }
     };
 
-    const updatedUser = await updateData(`/api/user-data/${user.documentId}`, updateUserData);
-    console.log(`🔄 [${requestId}] Verify OTP: User updated with password and verified status`);
+    await updateData(`/api/user-data/${user.documentId}`, updateUserData);
 
     // Create user bag if it doesn't exist
     if (!user.user_bag) {
@@ -191,16 +166,11 @@ export async function POST(request: NextRequest) {
         }
       };
       try {
-        const userBag = await createData("/api/user-bags", userBagData);
-        console.log(`🛍️ [${requestId}] Verify OTP: User bag created with ID: ${userBag?.data?.id}`);
+        await createData("/api/user-bags", userBagData);
       } catch (error) {
         console.error(`❌ [${requestId}] User bag creation failed:`, error.detail || error);
       }
-    } else {
-      console.log(`ℹ️ [${requestId}] User already has a user bag, skipping creation.`);
     }
-
-    console.log(`🎉 [${requestId}] Verify OTP: Registration completed for ${email}`);
 
     return NextResponse.json({
       message: "Email verified and registration completed successfully",
