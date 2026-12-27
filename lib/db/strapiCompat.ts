@@ -296,7 +296,9 @@ async function loadRelationRows(
 // ---------------------------------------------------------------------------
 // Populate parser & recursive hydrator
 // ---------------------------------------------------------------------------
-type PopulatePlan = Record<string, PopulatePlan | true>;
+interface PopulatePlan {
+  [key: string]: PopulatePlan | true;
+}
 
 function parsePopulate(raw: any): PopulatePlan | "*" | null {
   if (!raw) return null;
@@ -820,9 +822,16 @@ async function syncRelationLinks(rel: RelationDef, srcRowIds: number[], rawValue
           );
           if (exists.rowCount === 0) {
             if (rel.ordCol) {
+              const parentCol = rel.kind === "manyToOne" ? rel.dstCol : rel.srcCol;
+              const parentVal = rel.kind === "manyToOne" ? tid : sid;
+              const maxRes = await pool.query(
+                `SELECT COALESCE(MAX("${rel.ordCol}"), 0)::int + 1 AS next_ord FROM "${tableMeta}" WHERE "${parentCol}" = $1`,
+                [parentVal]
+              );
+              const nextOrd = Number(maxRes.rows[0]?.next_ord || 1);
               await pool.query(
-                `INSERT INTO "${tableMeta}" ("${rel.srcCol}", "${rel.dstCol}", "${rel.ordCol}") VALUES ($1, $2, 1)`,
-                [sid, tid]
+                `INSERT INTO "${tableMeta}" ("${rel.srcCol}", "${rel.dstCol}", "${rel.ordCol}") VALUES ($1, $2, $3)`,
+                [sid, tid, nextOrd]
               );
             } else {
               await pool.query(
@@ -838,6 +847,18 @@ async function syncRelationLinks(rel: RelationDef, srcRowIds: number[], rawValue
   }
 
   // Direct replace (scalar ID, documentId, array, or null)
+  const prevOrdByPair = new Map<string, number>();
+  if (rel.ordCol && rel.kind === "manyToOne") {
+    const prevRes = await pool.query(
+      `SELECT "${rel.srcCol}" AS sid, "${rel.dstCol}" AS tid, "${rel.ordCol}" AS ord FROM "${tableMeta}" WHERE "${rel.srcCol}" = ANY($1::int[])`,
+      [srcRowIds]
+    );
+    for (const row of prevRes.rows) {
+      if (row.ord !== null && row.ord !== undefined) {
+        prevOrdByPair.set(`${row.sid}:${row.tid}`, Number(row.ord));
+      }
+    }
+  }
   await pool.query(`DELETE FROM "${tableMeta}" WHERE "${rel.srcCol}" = ANY($1::int[])`, [srcRowIds]);
   if (rawValue === null || rawValue === undefined || rawValue === "") return;
   const targetIds = await resolveTargetRowIds(target, rawValue);
@@ -845,9 +866,24 @@ async function syncRelationLinks(rel: RelationDef, srcRowIds: number[], rawValue
     let ord = 1;
     for (const tid of targetIds) {
       if (rel.ordCol) {
+        let linkOrd: number;
+        if (rel.kind === "manyToOne") {
+          const prevOrd = prevOrdByPair.get(`${sid}:${tid}`);
+          if (prevOrd !== undefined) {
+            linkOrd = prevOrd;
+          } else {
+            const maxRes = await pool.query(
+              `SELECT COALESCE(MAX("${rel.ordCol}"), 0)::int + 1 AS next_ord FROM "${tableMeta}" WHERE "${rel.dstCol}" = $1`,
+              [tid]
+            );
+            linkOrd = Number(maxRes.rows[0]?.next_ord || 1);
+          }
+        } else {
+          linkOrd = ord++;
+        }
         await pool.query(
           `INSERT INTO "${tableMeta}" ("${rel.srcCol}", "${rel.dstCol}", "${rel.ordCol}") VALUES ($1, $2, $3)`,
-          [sid, tid, ord++]
+          [sid, tid, linkOrd]
         );
       } else {
         await pool.query(

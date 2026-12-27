@@ -25,6 +25,25 @@ function cleanColorLabel(raw) {
     .trim();
 }
 
+const GENERIC_SWATCH_NAME_RE =
+  /^(?:\d+|color|swatch|image|img|photo|file|media(?:\s+\d[\d\s\w]*)?)$/i;
+
+function resolveSwatchLabel(colorMedia, fallbackTitle, parentTitle, defaultLabel = "Variant") {
+  const alt = cleanColorLabel(colorMedia?.alternativeText);
+  if (alt) return alt;
+
+  const fileLabel = cleanColorLabel(colorMedia?.name);
+  const cleanFallback = fallbackTitle ? String(fallbackTitle).trim() : "";
+  const cleanParent = parentTitle ? String(parentTitle).trim().toLowerCase() : "";
+  const fallbackUsable = cleanFallback && cleanFallback.toLowerCase() !== cleanParent;
+
+  if (fileLabel && !GENERIC_SWATCH_NAME_RE.test(fileLabel)) {
+    return fileLabel;
+  }
+  if (fallbackUsable) return cleanFallback;
+  return fileLabel || cleanFallback || defaultLabel;
+}
+
 function normalizeDescription(input) {
   if (!input) return "";
   if (typeof input === "string") return input;
@@ -248,13 +267,12 @@ function buildOptionFromRawVariant(rawVariant, mainProduct) {
     mainProduct?.discountPercentage,
     mainProduct?.oldPrice || rawVariant.oldPrice
   );
-  const colorName =
-    cleanColorLabel(
-      rawVariant.color?.alternativeText ||
-        rawVariant.color?.name ||
-        rawVariant.design ||
-        rawVariant.title
-    ) || "Variant";
+  const colorName = resolveSwatchLabel(
+    rawVariant.color,
+    rawVariant.design || rawVariant.title,
+    mainProduct?.title,
+    "Variant"
+  );
 
   return {
     id: rawVariant.id || rawVariant.documentId,
