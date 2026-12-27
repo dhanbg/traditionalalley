@@ -79,27 +79,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    console.log('=== NPS PAYMENT INITIATION ===');
-    console.log('Environment:', process.env.NODE_ENV);
-    console.log('User:', session?.user?.email || 'Guest');
-    console.log('Request body:', body);
-    console.log('🔍 [COUPON DEBUG] OrderData exists:', !!orderData);
-    if (orderData) {
-      console.log('🔍 [COUPON DEBUG] OrderData structure:', JSON.stringify(orderData, null, 2));
-      if (orderData.orderSummary) {
-        console.log('🔍 [COUPON DEBUG] OrderSummary keys:', Object.keys(orderData.orderSummary));
-        console.log('🔍 [COUPON DEBUG] CouponCode in orderSummary:', orderData.orderSummary.couponCode);
-        console.log('🔍 [COUPON DEBUG] CouponDiscount in orderSummary:', orderData.orderSummary.couponDiscount);
-      }
-    }
-    console.log('NPS Config:', {
-      baseURL: npsConfig.baseURL,
-      merchantId: npsConfig.merchantId,
-      merchantName: npsConfig.merchantName,
-      apiUsername: npsConfig.apiUsername
-    });
-
-    // Get user data from Strapi using Auth.js user ID
+    // Resolve user bag from request or authenticated user profile
     let userBagId = userBagDocumentId;
 
     if (!userBagId && session?.user?.id) {
@@ -123,9 +103,6 @@ export async function POST(request: NextRequest) {
       ? `TXN-${Date.now()}-${merchantTxnId.split('-').pop()}`
       : merchantTxnId;
 
-    console.log('Original merchantTxnId:', merchantTxnId);
-    console.log('Shortened merchantTxnId:', shortMerchantTxnId);
-
     // Step 1: Get Process ID from NPS
     const processIdRequest: GetProcessIdRequest = {
       MerchantId: npsConfig.merchantId,
@@ -135,32 +112,15 @@ export async function POST(request: NextRequest) {
       Signature: "" // Will be set by interceptor
     };
 
-    console.log('Process ID request:', processIdRequest);
-
-    // Add detailed logging for NPS API call
-    console.log('NPS API Request: POST /GetProcessId');
-    console.log('Authorization Header: Basic ***PRESENT***');
-    console.log('Request Data:', JSON.stringify(processIdRequest, null, 2));
-    console.log('NPS Config Used:', {
-      baseURL: npsConfig.baseURL,
-      merchantId: npsConfig.merchantId,
-      merchantName: npsConfig.merchantName,
-      apiUsername: npsConfig.apiUsername,
-      secretKey: npsConfig.secretKey ? '***PRESENT***' : '***MISSING***'
-    });
-
     const processIdResponse = await npsFetch<GetProcessIdResponse>(
       '/GetProcessId',
       processIdRequest
     );
 
-    console.log('Process ID response:', processIdResponse.data);
-
     if (processIdResponse.data.code !== "0") {
-      console.error('❌ NPS API Error Details:', {
+      console.error('NPS GetProcessId failed:', {
         code: processIdResponse.data.code,
         message: processIdResponse.data.message,
-        fullResponse: processIdResponse.data
       });
 
       return NextResponse.json({
@@ -172,7 +132,6 @@ export async function POST(request: NextRequest) {
     }
 
     const processId = processIdResponse.data.data.ProcessId;
-    console.log('Got Process ID:', processId);
 
     // Save payment data to user bag if available
     if (userBagId) {
@@ -189,8 +148,6 @@ export async function POST(request: NextRequest) {
         };
 
         await updateUserBagWithPayment(userBagId, paymentData);
-        console.log('Payment data saved to user bag');
-        console.log('🔍 [COUPON DEBUG] Saved paymentData.orderData:', JSON.stringify(paymentData.orderData, null, 2));
       } catch (error) {
         console.error('Error saving payment data to user bag:', error);
       }
@@ -228,8 +185,6 @@ export async function POST(request: NextRequest) {
       Signature: gatewaySignature,
       ResponseUrl: responseUrl
     };
-
-    console.log('Gateway redirect form:', redirectForm);
 
     return NextResponse.json({
       success: true,

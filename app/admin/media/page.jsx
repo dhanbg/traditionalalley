@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Upload, Search, Trash2, Copy, Check, Loader2 } from "lucide-react";
+import { Upload, Search, Trash2, Copy, Check, Loader2, Pencil, X, Save } from "lucide-react";
 import { adminFetch } from "@/components/admin/cms/adminApi";
 
 export default function AdminMediaPage() {
@@ -14,6 +14,8 @@ export default function AdminMediaPage() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const loadMedia = useCallback(async (q = "", p = 1) => {
     setLoading(true);
@@ -68,6 +70,42 @@ export default function AdminMediaPage() {
     await navigator.clipboard.writeText(item.url);
     setCopiedId(item.id);
     setTimeout(() => setCopiedId(null), 1800);
+  };
+
+  const openEdit = (item) => {
+    setEditing({
+      id: item.id,
+      url: item.url,
+      name: item.name || "",
+      alternativeText: item.alternativeText || "",
+    });
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editing || !editing.name.trim()) {
+      setError("Filename cannot be empty.");
+      return;
+    }
+    setSavingEdit(true);
+    setError("");
+    try {
+      const json = await adminFetch("/api/admin/media", {
+        method: "PATCH",
+        body: JSON.stringify({
+          id: editing.id,
+          name: editing.name.trim(),
+          alternativeText: editing.alternativeText.trim(),
+        }),
+      });
+      const updated = json.data;
+      setItems((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      setEditing(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   return (
@@ -130,6 +168,11 @@ export default function AdminMediaPage() {
                     <p className="text-[11px] font-medium text-gray-900 truncate" title={item.name}>
                       {item.name}
                     </p>
+                    {item.alternativeText ? (
+                      <p className="text-[10px] text-emerald-700 truncate" title={item.alternativeText}>
+                        Label: {item.alternativeText}
+                      </p>
+                    ) : null}
                     <p className="text-[10px] text-gray-500">{item.size ? `${item.size} KB` : ""}</p>
                   </div>
                   <div className="flex items-center justify-between gap-1">
@@ -140,6 +183,15 @@ export default function AdminMediaPage() {
                     >
                       {copiedId === item.id ? <Check className="w-3 h-3 text-emerald-700" /> : <Copy className="w-3 h-3" />}
                       {copiedId === item.id ? "Copied" : "Copy"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-700"
+                      aria-label="Edit media label"
+                      title="Edit filename / swatch label"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
@@ -164,6 +216,57 @@ export default function AdminMediaPage() {
           <button type="button" disabled={page >= pageCount} onClick={() => loadMedia(query, page + 1)} className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white disabled:opacity-40">Next</button>
         </div>
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-[10040] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-base font-bold text-gray-900">Edit Media Details</h2>
+              <button type="button" onClick={() => setEditing(null)} className="p-1.5 rounded-lg hover:bg-gray-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-gray-700 uppercase">Filename</label>
+                <input
+                  required
+                  type="text"
+                  value={editing.name}
+                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-700 uppercase">Alt / Swatch Label</label>
+                <input
+                  type="text"
+                  value={editing.alternativeText}
+                  onChange={(e) => setEditing({ ...editing, alternativeText: e.target.value })}
+                  placeholder="e.g. Light Blue"
+                  className="mt-1 w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-red-500"
+                />
+                <p className="mt-1 text-[11px] text-gray-500">
+                  Used as the storefront color swatch pill label without changing the R2 file URL.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 rounded-xl border border-gray-200 text-sm">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-semibold disabled:opacity-60"
+                >
+                  {savingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

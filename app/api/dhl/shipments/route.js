@@ -4,7 +4,6 @@ import DHLExpressService from '../../../../lib/dhl-service.js';
 export async function POST(request) {
   try {
     const body = await request.json();
-    console.log('DHL Shipments API - Received request body:', JSON.stringify(body, null, 2));
     
     // Validate required fields
     const requiredFields = ['originAddress', 'destinationAddress', 'packages', 'plannedShippingDate', 'shipper', 'recipient'];
@@ -79,10 +78,8 @@ export async function POST(request) {
       );
     }
 
-    console.log('DHL Shipments API - Validation passed, creating shipment...');
     const dhlService = new DHLExpressService();
     const shipment = await dhlService.createShipment(body);
-    console.log('DHL Shipments API - Shipment created successfully');
 
     return NextResponse.json({
       success: true,

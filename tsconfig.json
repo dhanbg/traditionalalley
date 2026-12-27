@@ -35,8 +35,7 @@
     "**/*.ts",
     "**/*.tsx",
     "app/HomePage.jsx",
-    "app/(admin)/admin/product-variant-manager/page.jsx",
-    "app/debug-hero/page.jsx"
+    "app/(admin)/admin/product-variant-manager/page.jsx"
   ],
   "exclude": [
     "node_modules"

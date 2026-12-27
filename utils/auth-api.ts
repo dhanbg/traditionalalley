@@ -1,9 +1,8 @@
 import { NextRequest } from "next/server";
-import { auth } from "@/auth";
-import { Session } from "next-auth";
+import { auth, type AppSession } from "@/auth";
 
 export interface AuthenticatedRequest extends NextRequest {
-  auth?: Session;
+  auth?: AppSession;
 }
 
 /**
@@ -11,7 +10,7 @@ export interface AuthenticatedRequest extends NextRequest {
  * @param req - NextRequest object
  * @returns Session if authenticated, null if not
  */
-export async function getAuthenticatedUser(req: NextRequest): Promise<Session | null> {
+export async function getAuthenticatedUser(req: NextRequest): Promise<AppSession | null> {
   try {
     const session = await auth();
     return session;
@@ -27,7 +26,7 @@ export async function getAuthenticatedUser(req: NextRequest): Promise<Session | 
  * @param requiredRole - Required role (admin, user, etc.)
  * @returns boolean
  */
-export function hasRequiredRole(session: Session | null, requiredRole: string): boolean {
+export function hasRequiredRole(session: AppSession | null, requiredRole: string): boolean {
   return session?.user?.role === requiredRole;
 }
 
@@ -36,7 +35,7 @@ export function hasRequiredRole(session: Session | null, requiredRole: string): 
  * @param session - User session
  * @returns User ID string or null
  */
-export function getUserId(session: Session | null): string | null {
+export function getUserId(session: AppSession | null): string | null {
   return session?.user?.id || null;
 }
 

@@ -1,17 +1,24 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { AppSession } from "@/auth";
 import { neonAuthClient } from "./client";
 
-const SessionContext = createContext({
+type SessionContextValue = {
+  data: AppSession | null;
+  status: "loading" | "authenticated" | "unauthenticated";
+  update: () => Promise<AppSession | null>;
+};
+
+const SessionContext = createContext<SessionContextValue>({
   data: null,
   status: "loading",
   update: async () => null,
 });
 
-export function SessionProvider({ children }) {
-  const [data, setData] = useState(null);
-  const [status, setStatus] = useState("loading");
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [data, setData] = useState<AppSession | null>(null);
+  const [status, setStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
 
   const refresh = useCallback(async () => {
     try {
@@ -61,7 +68,14 @@ export function useSession() {
   return useContext(SessionContext);
 }
 
-export async function signIn(provider, options = {}) {
+export type SignInOptions = {
+  callbackUrl?: string;
+  email?: string;
+  password?: string;
+  redirect?: boolean;
+};
+
+export async function signIn(provider?: string, options: SignInOptions = {}) {
   if (!provider) {
     if (typeof window !== "undefined") {
       const target = options?.callbackUrl
@@ -106,7 +120,12 @@ export async function signIn(provider, options = {}) {
   return result;
 }
 
-export async function signOut(options = {}) {
+export type SignOutOptions = {
+  callbackUrl?: string;
+  redirect?: boolean;
+};
+
+export async function signOut(options: SignOutOptions = {}) {
   try {
     await neonAuthClient.signOut();
   } catch (err) {

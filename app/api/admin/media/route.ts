@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, ilike, or, sql } from "drizzle-orm";
+import { desc, eq, ilike, or, sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/adminAuth";
 import { getDb } from "@/lib/db";
 import { files } from "@/lib/db/schema";
 import { uploadFileToR2AndDb, deleteFileFromR2AndDb } from "@/lib/db/r2";
+import { revalidateCatalogResource } from "@/lib/cacheRevalidate";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +21,19 @@ export async function GET(request: NextRequest) {
 
     const db = getDb();
     const whereClause = q
-      ? or(ilike(files.name, `%${q}%`), ilike(files.url, `%${q}%`), ilike(files.mime, `%${q}%`))
+      ? or(
+          ilike(files.name, `%${q}%`),
+          ilike(files.alternativeText, `%${q}%`),
+          ilike(files.url, `%${q}%`),
+          ilike(files.mime, `%${q}%`)
+        )
       : undefined;
 
     const fileCols = {
       id: files.id,
       documentId: files.documentId,
       name: files.name,
+      alternativeText: files.alternativeText,
       hash: files.hash,
       ext: files.ext,
       mime: files.mime,
@@ -53,6 +60,7 @@ export async function GET(request: NextRequest) {
         id: r.id,
         documentId: r.documentId,
         name: r.name,
+        alternativeText: r.alternativeText,
         hash: r.hash,
         ext: r.ext,
         mime: r.mime,
@@ -132,6 +140,71 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error("[admin/media] POST error:", error);
     return NextResponse.json({ error: error?.message || "Upload failed" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const gate = await requireAdmin();
+  if (!gate.authorized) return gate.response;
+
+  try {
+    const body = await request.json();
+    const id = Number(body?.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      return NextResponse.json({ error: "Valid file id is required" }, { status: 400 });
+    }
+
+    const updates: { name?: string; alternativeText?: string | null; updatedAt: Date } = {
+      updatedAt: new Date(),
+    };
+    if (body.name !== undefined) {
+      const cleanName = String(body.name || "").trim();
+      if (!cleanName) {
+        return NextResponse.json({ error: "Filename cannot be empty" }, { status: 400 });
+      }
+      updates.name = cleanName;
+    }
+    if (body.alternativeText !== undefined) {
+      const cleanAlt = String(body.alternativeText || "").trim();
+      updates.alternativeText = cleanAlt || null;
+    }
+
+    const db = getDb();
+    const [updated] = await db
+      .update(files)
+      .set(updates)
+      .where(eq(files.id, id))
+      .returning({
+        id: files.id,
+        documentId: files.documentId,
+        name: files.name,
+        alternativeText: files.alternativeText,
+        hash: files.hash,
+        ext: files.ext,
+        mime: files.mime,
+        size: files.size,
+        url: files.url,
+        provider: files.provider,
+        width: files.width,
+        height: files.height,
+        createdAt: files.createdAt,
+      });
+
+    if (!updated) {
+      return NextResponse.json({ error: "File not found" }, { status: 404 });
+    }
+
+    revalidateCatalogResource("products");
+    return NextResponse.json({
+      data: {
+        ...updated,
+        size: updated.size ? Number(updated.size) : 0,
+        createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : updated.createdAt,
+      },
+    });
+  } catch (error: any) {
+    console.error("[admin/media] PATCH error:", error);
+    return NextResponse.json({ error: error?.message || "Update failed" }, { status: 500 });
   }
 }
 

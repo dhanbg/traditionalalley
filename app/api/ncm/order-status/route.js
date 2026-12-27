@@ -23,8 +23,6 @@ export async function GET(request) {
       }, { status: 500 });
     }
 
-    console.log(`Fetching NCM order status for order ID: ${orderId}`);
-
     // Make request to NCM API for order status
     const ncmResponse = await fetch(
       `https://portal.nepalcanmove.com/api/v1/order/status?id=${orderId}`,
@@ -38,8 +36,6 @@ export async function GET(request) {
     );
 
     const responseText = await ncmResponse.text();
-    console.log(`NCM API Response Status: ${ncmResponse.status}`);
-    console.log(`NCM API Raw Response: ${responseText}`);
 
     // Handle different HTTP status codes
     if (ncmResponse.status === 401) {
@@ -97,8 +93,6 @@ export async function GET(request) {
         message: 'Unexpected response format from NCM API'
       }, { status: 500 });
     }
-
-    console.log(`Successfully fetched ${orderStatusData.length} status entries for order ${orderId}`);
 
     return NextResponse.json({
       success: true,

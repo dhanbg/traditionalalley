@@ -45,13 +45,9 @@ export async function POST(request) {
       instruction: body.instruction || ''
     };
 
-    console.log('Creating NCM order with data:', ncmOrderData);
-
     // Make request to NCM API - Use portal endpoint for production
     const NCM_API_BASE_URL = (process.env.NCM_API_BASE_URL || 'https://portal.nepalcanmove.com/api/v1').replace(/\/$/, '');
     const orderEndpoint = `${NCM_API_BASE_URL}/order/create`;
-    console.log(`Making request to: ${orderEndpoint}`);
-    console.log(`Request payload: ${JSON.stringify(ncmOrderData, null, 2)}`);
     
     const ncmResponse = await fetch(orderEndpoint, {
       method: 'POST',
@@ -66,7 +62,6 @@ export async function POST(request) {
     });
 
     const ncmResponseText = await ncmResponse.text();
-    console.log('NCM API raw response:', ncmResponseText);
 
     let ncmData;
     try {
@@ -88,8 +83,6 @@ export async function POST(request) {
         error: ncmData
       }, { status: ncmResponse.status });
     }
-
-    console.log('NCM order created successfully:', ncmData);
 
     // Return success response
     return NextResponse.json({

@@ -39,14 +39,6 @@ export async function GET(request) {
     if (postalCode) params.append('postalCode', postalCode);
     if (addressLine1) params.append('addressLine1', addressLine1);
 
-    console.log('🔍 DHL Address Validate Request:', {
-      type,
-      countryCode: countryCode.toUpperCase(),
-      cityName,
-      postalCode,
-      addressLine1
-    });
-
     // Create Basic Auth header
     const auth = Buffer.from(`${DHL_API_KEY}:${DHL_API_SECRET}`).toString('base64');
 
@@ -78,11 +70,6 @@ export async function GET(request) {
         { status: response.status }
       );
     }
-
-    console.log('✅ DHL Address Validate Success:', {
-      addressCount: data.address?.length || 0,
-      warningsCount: data.warnings?.length || 0
-    });
 
     // Process the response
     const validationResult = {
