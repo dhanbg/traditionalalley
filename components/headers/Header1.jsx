@@ -97,7 +97,7 @@ export default function Header1({ fullWidth = false, transparentOverHero = false
               >
                 <i className="icon icon-categories" style={{ fontSize: "20px", lineHeight: 1 }} />
               </button>
-              <div className="mobile-currency-flag ms-3">
+              <div className="mobile-currency-flag ms-1">
                 <CurrencySwitcher className="header-currency-switcher mobile-flag-only" />
               </div>
             </div>

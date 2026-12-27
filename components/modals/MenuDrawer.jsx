@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { X, ArrowUpRight, LogIn, LogOut, User } from "lucide-react";
-import { useSession, signIn, signOut } from "@/lib/auth/react-compat";
+import { useSession, signOut } from "@/lib/auth/react-compat";
 import { useAppSheetStore } from "@/store/useAppSheetStore";
 import { fetchCollectionsCached } from "@/utils/api";
 import { defaultNavigationCollections } from "@/data/defaultCollections";
@@ -210,28 +210,27 @@ export default function MenuDrawer() {
                     </button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeMenu();
-                      signIn("google");
-                    }}
+                  <Link
+                    href="/login"
+                    onClick={closeMenu}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
                       gap: "8px",
-                      padding: "9px 18px",
+                      minHeight: "44px",
+                      padding: "10px 18px",
                       borderRadius: "9999px",
                       border: "1px solid rgba(20, 17, 15, 0.16)",
                       background: "rgba(20, 17, 15, 0.04)",
                       color: "#14110f",
                       fontSize: "13px",
+                      textDecoration: "none",
                       cursor: "pointer",
                     }}
                   >
                     <LogIn size={15} />
                     <span>Sign In / Register</span>
-                  </button>
+                  </Link>
                 )}
               </motion.div>
             </nav>

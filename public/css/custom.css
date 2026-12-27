@@ -1189,6 +1189,14 @@ button.ta-icon-btn--bare,
   min-width: 0 !important;
 }
 
+button.mobile-menu.ta-icon-btn--bare,
+.mobile-menu.ta-icon-btn--bare {
+  width: 44px;
+  height: 44px;
+  min-width: 44px !important;
+  flex-shrink: 0;
+}
+
 .ta-icon-btn--bare:hover {
   background: rgba(20, 17, 15, 0.06) !important;
 }
