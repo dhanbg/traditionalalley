@@ -149,8 +149,8 @@ export default function ForgotPass() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters long");
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters long");
       return;
     }
 
@@ -499,7 +499,7 @@ export default function ForgotPass() {
                         tabIndex={1}
                         aria-required="true"
                         required
-                        minLength={6}
+                        minLength={8}
                         style={{
                           borderRadius: "8px",
                           borderWidth: "2px",
@@ -524,7 +524,7 @@ export default function ForgotPass() {
                         tabIndex={2}
                         aria-required="true"
                         required
-                        minLength={6}
+                        minLength={8}
                         style={{
                           borderRadius: "8px",
                           borderWidth: "2px",
@@ -547,7 +547,7 @@ export default function ForgotPass() {
                   }}>
                     <strong>Password requirements:</strong>
                     <ul style={{ margin: "8px 0 0 16px", padding: 0 }}>
-                      <li>At least 6 characters long</li>
+                      <li>At least 8 characters long</li>
                       <li>Include letters and numbers for better security</li>
                     </ul>
                   </div>
@@ -625,7 +625,7 @@ export default function ForgotPass() {
             <p className="text-secondary">
               {step === 1 && "Be part of our growing family of new customers! Join us today and unlock a world of exclusive benefits, offers, and personalized experiences."}
               {step === 2 && "We've sent a secure verification code to your email. This helps us ensure that only you can reset your password."}
-              {step === 3 && "Choose a strong password with at least 6 characters. Consider using a mix of letters, numbers, and symbols for better security."}
+              {step === 3 && "Choose a strong password with at least 8 characters. Consider using a mix of letters, numbers, and symbols for better security."}
             </p>
             <Link href={step === 1 ? `/register` : step === 2 ? `/contact` : `/`} className="tf-btn btn-fill">
               <span className="text text-button">

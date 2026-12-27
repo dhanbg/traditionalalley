@@ -81,18 +81,31 @@ export async function POST(request: NextRequest) {
     if (signup?.error) {
       // If account already exists in Neon Auth with a different password (e.g. Google-only), fail cleanly
       const retry = await neonAuth.signIn.email({ email, password });
-      if (retry?.error) {
+      if (!retry?.error && retry?.data?.user) {
+        return NextResponse.json({ ok: true, migrated: false });
+      }
+      const errCode = String((signup.error as any)?.code || "");
+      const errMsg = String(signup.error.message || "");
+      if (errCode === "PASSWORD_TOO_SHORT" || /too short|at least 8/i.test(errMsg)) {
         return NextResponse.json(
           {
             ok: false,
             error:
-              signup.error.message ||
-              "Account exists with Google sign-in. Please continue with Google or reset password.",
+              "Your password must be at least 8 characters for our updated sign-in system. Please reset your password to continue.",
           },
           { status: 409 }
         );
       }
-      return NextResponse.json({ ok: true, migrated: false });
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            errMsg && !/already exists/i.test(errMsg)
+              ? errMsg
+              : "An account with this email already exists. If you signed up with Google, continue with Google; otherwise please reset your password.",
+        },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json({

@@ -38,13 +38,19 @@ const STRAPI_BASE = process.env.STRAPI_INTERNAL_URL || process.env.STRAPI_URL ||
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN || '';
 const ALERT_EMAIL = process.env.STOCK_ALERT_EMAIL || process.env.SUPPORT_NOTIFICATION_EMAIL || process.env.SMTP_USER || 'support@traditionalalley.com.np';
 
+const smtpUser = process.env.SMTP_USER;
+const smtpPass = process.env.SMTP_PASS;
+if (!smtpUser || !smtpPass) {
+  throw new Error('SMTP_USER and SMTP_PASS environment variables must be set');
+}
+
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || 'mail.spacemail.com',
   port: parseInt(process.env.SMTP_PORT || '465'),
   secure: parseInt(process.env.SMTP_PORT || '465') === 465,
   auth: {
-    user: process.env.SMTP_USER || 'support@traditionalalley.com.np',
-    pass: process.env.SMTP_PASS || 'Password@support99'
+    user: smtpUser,
+    pass: smtpPass
   }
 });
 

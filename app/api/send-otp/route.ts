@@ -6,13 +6,18 @@ import nodemailer from "nodemailer";
 // Configure email transporter
 const createTransporter = () => {
   const port = parseInt(process.env.SMTP_PORT || "465");
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) {
+    throw new Error("SMTP credentials are not configured");
+  }
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST || "mail.spacemail.com",
     port: port,
     secure: port === 465,
     auth: {
-      user: process.env.SMTP_USER || "support@traditionalalley.com.np",
-      pass: process.env.SMTP_PASS || "Password@support99",
+      user,
+      pass,
     },
   });
 };

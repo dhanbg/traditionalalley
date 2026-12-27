@@ -78,8 +78,8 @@ export default function ResetPassword() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters long");
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters long");
       return;
     }
 
@@ -275,7 +275,7 @@ export default function ResetPassword() {
                       tabIndex={1}
                       aria-required="true"
                       required
-                      minLength={6}
+                      minLength={8}
                     />
                   </fieldset>
                 </div>
@@ -292,7 +292,7 @@ export default function ResetPassword() {
                       tabIndex={2}
                       aria-required="true"
                       required
-                      minLength={6}
+                      minLength={8}
                     />
                   </fieldset>
                 </div>
@@ -343,7 +343,7 @@ export default function ResetPassword() {
             <p className="text-secondary">
               {step === 1 
                 ? "If you haven't received the OTP, please check your spam folder or try requesting a new one."
-                : "Choose a strong password with at least 6 characters for better security."
+                : "Choose a strong password with at least 8 characters for better security."
               }
             </p>
             <Link href={`/contact`} className="tf-btn btn-fill">

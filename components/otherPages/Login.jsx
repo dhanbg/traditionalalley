@@ -7,6 +7,7 @@ export default function Login() {
   const [passwordType, setPasswordType] = useState("password");
   const [providers, setProviders] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchProviders = async () => {
@@ -24,6 +25,7 @@ export default function Login() {
 
   const handleCredentialsLogin = async (e) => {
     e.preventDefault();
+    setError("");
     setIsLoading(true);
     
     const formData = new FormData(e.target);
@@ -38,25 +40,30 @@ export default function Login() {
       });
 
       if (result?.error) {
-        alert("Invalid credentials");
+        setError(result.error || "Invalid email or password");
       } else {
         window.location.href = "/";
       }
     } catch (error) {
       console.error("Login error:", error);
-      alert("Login failed");
+      setError("Login failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleProviderSignIn = async (providerId) => {
+    setError("");
     setIsLoading(true);
     try {
-      await signIn(providerId, { callbackUrl: "/" });
+      const result = await signIn(providerId, { callbackUrl: "/" });
+      if (result?.error) {
+        setError(result.error.message || "Google sign-in failed. Please try again.");
+        setIsLoading(false);
+      }
     } catch (error) {
       console.error("Provider sign-in error:", error);
-    } finally {
+      setError("Google sign-in failed. Please try again.");
       setIsLoading(false);
     }
   };
@@ -69,6 +76,12 @@ export default function Login() {
             <div className="heading">
               <h4>Login</h4>
             </div>
+
+            {error && (
+              <div className="alert alert-danger mb-3" role="alert">
+                {error}
+              </div>
+            )}
 
             {/* OAuth Providers */}
             {providers && (

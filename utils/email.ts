@@ -6,8 +6,8 @@ const emailConfig = {
   port: parseInt(process.env.SMTP_PORT || '465'),
   secure: parseInt(process.env.SMTP_PORT || '465') === 465, // true for 465 (SSL), false for other ports
   auth: {
-    user: process.env.SMTP_USER || 'support@traditionalalley.com.np',
-    pass: process.env.SMTP_PASS || 'Password@support99',
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
   },
 };
 
@@ -264,8 +264,8 @@ const invoiceConfig = {
   port: parseInt(process.env.INVOICE_SMTP_PORT || process.env.SMTP_PORT || '465'),
   secure: parseInt(process.env.INVOICE_SMTP_PORT || process.env.SMTP_PORT || '465') === 465,
   auth: {
-    user: process.env.INVOICE_SMTP_USER || 'order@traditionalalley.com.np',
-    pass: process.env.INVOICE_SMTP_PASS || 'Password@order99',
+    user: process.env.INVOICE_SMTP_USER || process.env.SMTP_USER || '',
+    pass: process.env.INVOICE_SMTP_PASS || process.env.SMTP_PASS || '',
   },
 };
 
