@@ -755,7 +755,11 @@ async function resolveTargetRowIds(target: EntityDef, ref: any): Promise<number[
     const grouped = new Map<string, any>();
     for (const row of found as any[]) {
       const existing = grouped.get(row.documentId);
-      if (!existing || (!existing.publishedAt && row.publishedAt)) {
+      if (
+        !existing ||
+        (!existing.publishedAt && row.publishedAt) ||
+        (Boolean(existing.publishedAt) === Boolean(row.publishedAt) && Number(row.id) > Number(existing.id))
+      ) {
         grouped.set(row.documentId, row);
       }
     }
@@ -1421,16 +1425,62 @@ export async function handleStrapiRequest(
 
     const targetIds = targets.map((t) => Number(t.id));
     const { scalars, relations, media } = splitPayload(entity, rawBody);
+    const hasPublishedAt = Object.prototype.hasOwnProperty.call(scalars, "publishedAt");
+    const requestedPubAt = scalars.publishedAt;
     const updateValues: Record<string, any> = {
       ...scalars,
       updatedAt: new Date(),
     };
 
-    const updatedRows = (await db
-      .update(entity.table)
-      .set(updateValues)
-      .where(inArray(entity.table.id, targetIds))
-      .returning()) as Record<string, any>[];
+    // Preserve Strapi draft/published row separation: never stamp published_at onto draft rows
+    // when a document already has a separate published row (or multiple rows).
+    let updatedRows: Record<string, any>[] = [];
+    if (hasPublishedAt && requestedPubAt !== null && targets.length > 1) {
+      const existingPubRows = targets.filter((t) => Boolean(t.publishedAt));
+      const { publishedAt: _omitPub, ...scalarsWithoutPub } = updateValues;
+      if (existingPubRows.length > 0) {
+        const draftIds = targets.filter((t) => !t.publishedAt).map((t) => Number(t.id));
+        const pubIds = existingPubRows.map((t) => Number(t.id));
+        if (draftIds.length > 0) {
+          const dr = (await db
+            .update(entity.table)
+            .set(scalarsWithoutPub)
+            .where(inArray(entity.table.id, draftIds))
+            .returning()) as Record<string, any>[];
+          updatedRows.push(...dr);
+        }
+        const pr = (await db
+          .update(entity.table)
+          .set(updateValues)
+          .where(inArray(entity.table.id, pubIds))
+          .returning()) as Record<string, any>[];
+        updatedRows.push(...pr);
+      } else {
+        const sorted = [...targets].sort((a, b) => Number(a.id) - Number(b.id));
+        const publishRow = sorted[sorted.length - 1];
+        const otherIds = sorted.slice(0, -1).map((t) => Number(t.id));
+        if (otherIds.length > 0) {
+          const dr = (await db
+            .update(entity.table)
+            .set(scalarsWithoutPub)
+            .where(inArray(entity.table.id, otherIds))
+            .returning()) as Record<string, any>[];
+          updatedRows.push(...dr);
+        }
+        const pr = (await db
+          .update(entity.table)
+          .set(updateValues)
+          .where(eq(entity.table.id, Number(publishRow.id)))
+          .returning()) as Record<string, any>[];
+        updatedRows.push(...pr);
+      }
+    } else {
+      updatedRows = (await db
+        .update(entity.table)
+        .set(updateValues)
+        .where(inArray(entity.table.id, targetIds))
+        .returning()) as Record<string, any>[];
+    }
 
     for (const [relName, relVal] of Object.entries(relations)) {
       await syncRelationLinks(entity.relations[relName], targetIds, relVal);

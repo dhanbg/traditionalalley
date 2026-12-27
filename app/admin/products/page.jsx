@@ -25,6 +25,9 @@ import {
 import MediaField from "@/components/admin/cms/MediaField";
 import SizeStockEditor from "@/components/admin/cms/SizeStockEditor";
 
+const ADMIN_PRODUCT_POPULATE =
+  "populate[imgSrc][populate]=*&populate[imgHover][populate]=*&populate[color][populate]=*&populate[gallery][populate]=*&populate[collection][populate]=*&populate[product_variants][populate]=*";
+
 function emptyProductForm() {
   return {
     documentId: null,
@@ -119,7 +122,7 @@ export default function AdminProductsPage() {
     setError("");
     try {
       const [pRes, cRes] = await Promise.all([
-        adminFetch("/api/admin/entities/products?populate=*&pagination[pageSize]=300&sort=updatedAt:desc"),
+        adminFetch(`/api/admin/entities/products?${ADMIN_PRODUCT_POPULATE}&pagination[pageSize]=300&sort=updatedAt:desc`),
         adminFetch("/api/admin/entities/collections?pagination[pageSize]=200&sort=name:asc"),
       ]);
       setProducts(pRes.data || []);
@@ -311,7 +314,7 @@ export default function AdminProductsPage() {
         });
       }
 
-      const fresh = await adminFetch(`/api/admin/entities/products/${variantEditing.productDocId}?populate=*`);
+      const fresh = await adminFetch(`/api/admin/entities/products/${variantEditing.productDocId}?${ADMIN_PRODUCT_POPULATE}`);
       setEditing((prev) =>
         prev ? { ...prev, variants: fresh.data?.product_variants || [] } : prev
       );
